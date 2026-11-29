@@ -112,5 +112,17 @@
   "address": "0x0ddcab9ae04bda0c87ecc1640636fa11e8e613e8",
   "name": "Texel",
   "category": "memes"
+ },
+ {
+  "symbol": "VIRTUAL",
+  "address": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+  "name": "Virtuals Protocol",
+  "category": "memes"
+ },
+ {
+  "symbol": "HOOKR",
+  "address": "0x18e674231a58c239dc7daedcffe15ec3a24cff5c",
+  "name": "Hookr.fun",
+  "category": "memes"
  }
 ]

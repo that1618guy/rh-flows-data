@@ -1,30 +1,30 @@
 {
- "built": "2026-11-29T04:52:44Z",
+ "built": "2026-11-29T09:10:38Z",
  "pages": {
   "home.html": {
    "stamp": "Data through Nov 28",
    "data": true,
-   "bytes": 64562
+   "bytes": 64567
   },
   "flows.html": {
    "stamp": "Data through Nov 28",
    "data": true,
-   "bytes": 67675
+   "bytes": 67680
   },
   "smart.html": {
    "stamp": "Data through Nov 28",
    "data": true,
-   "bytes": 60060
+   "bytes": 60065
   },
   "holders.html": {
    "stamp": "Data through Nov 28",
    "data": true,
-   "bytes": 48864
+   "bytes": 48869
   },
   "smart-filter.html": {
    "stamp": "Data through Nov 28",
    "data": true,
-   "bytes": 95387
+   "bytes": 95392
   },
   "valuation.json": {
    "asof": "2026-11-28",

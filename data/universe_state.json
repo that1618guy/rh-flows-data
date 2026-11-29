@@ -221,7 +221,7 @@
    "traders": 26
   },
   "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31": {
-   "status": "warming",
+   "status": "listed",
    "good": 0,
    "since": "2026-11-27",
    "symbol": "VIRTUAL",
@@ -231,11 +231,7 @@
    "first": "2026-07-04",
    "how": "rule",
    "bad": 0,
-   "at": [
-    30,
-    56173449
-   ],
-   "moved": "2026-11-28"
+   "added": "2026-11-28"
   },
   "0x0ddcab9ae04bda0c87ecc1640636fa11e8e613e8": {
    "symbol": "TEXEL",
@@ -260,7 +256,7 @@
    "first": "2026-09-14"
   },
   "0x18e674231a58c239dc7daedcffe15ec3a24cff5c": {
-   "status": "warming",
+   "status": "listed",
    "good": 0,
    "since": "2026-11-27",
    "symbol": "HOOKR",
@@ -270,11 +266,7 @@
    "first": "2026-08-06",
    "how": "rule",
    "bad": 0,
-   "at": [
-    30,
-    0
-   ],
-   "moved": "2026-11-27"
+   "added": "2026-11-28"
   },
   "0x51250b135174ca09450ec01c4aff73cf69dbb590": {
    "status": "warming",
@@ -289,7 +281,7 @@
    "bad": 0,
    "at": [
     30,
-    0
+    106349435
    ],
    "moved": "2026-11-28"
   },
@@ -335,7 +327,7 @@
   }
  },
  "stocks": {
-  "to": 125412275,
+  "to": 125604627,
   "tokens": {
    "0xc93a8c440cea26d7445df01729f193b27965099f": "WEEK",
    "0x322f0929c4625ed5bad873c95208d54e1c003b2d": "TSLA",
@@ -560,9 +552,25 @@
    "s": "TEXEL",
    "a": "0x0ddcab9ae04bda0c87ecc1640636fa11e8e613e8",
    "why": "added by hand"
+  },
+  {
+   "n": 2,
+   "d": "2026-11-29",
+   "type": "add",
+   "s": "VIRTUAL",
+   "a": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+   "why": ""
+  },
+  {
+   "n": 3,
+   "d": "2026-11-29",
+   "type": "add",
+   "s": "HOOKR",
+   "a": "0x18e674231a58c239dc7daedcffe15ec3a24cff5c",
+   "why": ""
   }
  ],
- "seq": 1,
+ "seq": 3,
  "hand": [
   "0x0ddcab9ae04bda0c87ecc1640636fa11e8e613e8"
  ]
