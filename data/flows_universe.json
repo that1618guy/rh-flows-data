@@ -124,5 +124,17 @@
   "address": "0x18e674231a58c239dc7daedcffe15ec3a24cff5c",
   "name": "Hookr.fun",
   "category": "memes"
+ },
+ {
+  "symbol": "NOVAAI",
+  "address": "0x51250b135174ca09450ec01c4aff73cf69dbb590",
+  "name": "NovaAI",
+  "category": "memes"
+ },
+ {
+  "symbol": "GLDSTN",
+  "address": "0xfce34d21a92069100e3226638140706cf03a266e",
+  "name": "Goldstein",
+  "category": "memes"
  }
 ]

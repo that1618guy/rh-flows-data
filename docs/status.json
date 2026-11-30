@@ -1,33 +1,33 @@
 {
- "built": "2026-11-29T12:16:00Z",
+ "built": "2026-11-30T01:52:39Z",
  "pages": {
   "home.html": {
    "stamp": "Data through Nov 28",
    "data": true,
-   "bytes": 64567
+   "bytes": 64983
   },
   "flows.html": {
-   "stamp": "Data through Nov 28",
+   "stamp": "Data through Nov 29",
    "data": true,
-   "bytes": 67680
+   "bytes": 71179
   },
   "smart.html": {
-   "stamp": "Data through Nov 28",
+   "stamp": "Data through Nov 29",
    "data": true,
-   "bytes": 60065
+   "bytes": 60804
   },
   "holders.html": {
-   "stamp": "Data through Nov 28",
+   "stamp": "Data through Nov 29",
    "data": true,
-   "bytes": 48869
+   "bytes": 50589
   },
   "smart-filter.html": {
-   "stamp": "Data through Nov 28",
+   "stamp": "Data through Nov 29",
    "data": true,
-   "bytes": 95392
+   "bytes": 96204
   },
   "valuation.json": {
-   "asof": "2026-11-28",
+   "asof": "2026-11-29",
    "projects": 15
   }
  },
@@ -37,6 +37,7 @@
   "BUN.png",
   "CASHCAT.jpg",
   "HMM.jpg",
+  "HOOKR.jpg",
   "INU.jpg",
   "MEME.jpg",
   "MONITOR.jpg",
@@ -50,7 +51,8 @@
   "STANDARD.png",
   "TENDIES.png",
   "TEXEL.jpg",
-  "UBIK.webp"
+  "UBIK.webp",
+  "VIRTUAL.png"
  ],
  "capital": {
   "through": "2026-11-28"
