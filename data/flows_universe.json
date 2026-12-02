@@ -72,12 +72,6 @@
   "category": "ecosystem"
  },
  {
-  "symbol": "MOW",
-  "address": "0x0b7c6c138dc75622f4200d157b13fb93e6bd94fa",
-  "name": "MowCat",
-  "category": "memes"
- },
- {
   "symbol": "PRIORS",
   "address": "0xedbf91223639800bcd5756815caf908df3b890be",
   "name": "Priors Agents",
@@ -141,6 +135,12 @@
   "symbol": "MoonBoy",
   "address": "0xc599ed12ce5cb9cbe54c03557da5df22bbff1873",
   "name": "MoonBoy",
+  "category": "memes"
+ },
+ {
+  "symbol": "CHUMP",
+  "address": "0x0e0d2c89a5a019fe1cf762e5e33187631dacc21b",
+  "name": "Chump Coin",
   "category": "memes"
  }
 ]

@@ -1,34 +1,34 @@
 {
- "built": "2026-12-01T16:55:34Z",
+ "built": "2026-12-02T01:45:34Z",
  "pages": {
   "home.html": {
    "stamp": "Data through Nov 30",
    "data": true,
-   "bytes": 65658
+   "bytes": 65655
   },
   "flows.html": {
-   "stamp": "Data through Nov 30",
+   "stamp": "Data through Dec 1",
    "data": true,
-   "bytes": 75520
+   "bytes": 72311
   },
   "smart.html": {
-   "stamp": "Data through Nov 30",
+   "stamp": "Data through Dec 1",
    "data": true,
-   "bytes": 60715
+   "bytes": 62074
   },
   "holders.html": {
-   "stamp": "Data through Nov 30",
+   "stamp": "Data through Dec 1",
    "data": true,
-   "bytes": 52646
+   "bytes": 52693
   },
   "smart-filter.html": {
-   "stamp": "Data through Nov 30",
+   "stamp": "Data through Dec 1",
    "data": true,
-   "bytes": 95835
+   "bytes": 97668
   },
   "valuation.json": {
-   "asof": "2026-11-30",
-   "projects": 15
+   "asof": "2026-12-01",
+   "projects": 14
   }
  },
  "logos": [
@@ -43,7 +43,6 @@
   "MEME.jpg",
   "MONITOR.jpg",
   "MOO.jpg",
-  "MOW.jpg",
   "MoonBoy.png",
   "NOVAAI.jpg",
   "ORBIO.jpg",
