@@ -148,5 +148,11 @@
   "address": "0xf2915d1e3c1b0c769d0c756ec43f1c1f6c99cd03",
   "name": "Arrow",
   "category": "memes"
+ },
+ {
+  "symbol": "YIELD",
+  "address": "0x5cdb7aff68bf216cc4cfbf42771c54312cf6eea1",
+  "name": "Yield",
+  "category": "memes"
  }
 ]
