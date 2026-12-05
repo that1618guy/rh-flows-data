@@ -1,30 +1,30 @@
 {
- "built": "2026-12-05T03:50:14Z",
+ "built": "2026-12-05T08:43:40Z",
  "pages": {
   "home.html": {
-   "stamp": "Data through Dec 3",
+   "stamp": "Data through Dec 4",
    "data": true,
-   "bytes": 65975
+   "bytes": 66185
   },
   "flows.html": {
    "stamp": "Data through Dec 4",
    "data": true,
-   "bytes": 75238
+   "bytes": 78066
   },
   "smart.html": {
    "stamp": "Data through Dec 4",
    "data": true,
-   "bytes": 62588
+   "bytes": 63278
   },
   "holders.html": {
    "stamp": "Data through Dec 4",
    "data": true,
-   "bytes": 53348
+   "bytes": 54244
   },
   "smart-filter.html": {
    "stamp": "Data through Dec 4",
    "data": true,
-   "bytes": 100781
+   "bytes": 101028
   },
   "valuation.json": {
    "asof": "2026-12-04",
@@ -59,7 +59,7 @@
   "VIRTUAL.png"
  ],
  "capital": {
-  "through": "2026-12-03"
+  "through": "2026-12-04"
  },
  "failures": []
 }
