@@ -154,5 +154,17 @@
   "address": "0x4db7374e966097be94c6680d49156d580f097bbf",
   "name": "Ribbita",
   "category": "memes"
+ },
+ {
+  "symbol": "CLAWDE",
+  "address": "0x9fae5c14252275bea63cb5bcaac9793cd87c1e18",
+  "name": "CLAWDE",
+  "category": "memes"
+ },
+ {
+  "symbol": "SHRUB",
+  "address": "0x5d9144d2d017386519a7134fcc7f1e4ba22f920c",
+  "name": "Lil Shrub",
+  "category": "memes"
  }
 ]
