@@ -1,5 +1,5 @@
 {
- "built": "2026-12-12T12:15:46Z",
+ "built": "2026-12-12T15:25:58Z",
  "pages": {
   "home.html": {
    "stamp": "Data through Dec 11",
@@ -9,22 +9,22 @@
   "flows.html": {
    "stamp": "Data through Dec 11",
    "data": true,
-   "bytes": 78783
+   "bytes": 80072
   },
   "smart.html": {
    "stamp": "Data through Dec 11",
    "data": true,
-   "bytes": 63529
+   "bytes": 63753
   },
   "holders.html": {
    "stamp": "Data through Dec 11",
    "data": true,
-   "bytes": 54852
+   "bytes": 55294
   },
   "smart-filter.html": {
    "stamp": "Data through Dec 11",
    "data": true,
-   "bytes": 105767
+   "bytes": 105773
   },
   "valuation.json": {
    "asof": "2026-12-11",
