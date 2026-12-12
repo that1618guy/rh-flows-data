@@ -1,6 +1,6 @@
 {
  "version": 1,
- "night": "2026-12-10",
+ "night": "2026-12-11",
  "tokens": {
   "0x020bfc650a365f8bb26819deaabf3e21291018b4": {
    "symbol": "CASHCAT",
@@ -11,8 +11,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 1438300,
-   "traders": 842
+   "liq": 1431392,
+   "traders": 588
   },
   "0x0339f5459fc690ac85f1782e15782a151b4a9e1b": {
    "symbol": "WALLET",
@@ -23,8 +23,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 974899,
-   "traders": 134
+   "liq": 951092,
+   "traders": 151
   },
   "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18": {
    "symbol": "AI",
@@ -35,8 +35,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 1187032,
-   "traders": 1041
+   "liq": 1246497,
+   "traders": 686
   },
   "0x7fe995a80075df3dc8ae11a9b82c7fe4202cd87f": {
    "symbol": "HMM",
@@ -47,8 +47,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 126476,
-   "traders": 177
+   "liq": 131583,
+   "traders": 162
   },
   "0x98096d17e191b3da1d5f99a6d7b3584351b11e18": {
    "symbol": "BONER",
@@ -59,8 +59,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 301130,
-   "traders": 315
+   "liq": 301543,
+   "traders": 196
   },
   "0x45242320dbb855eea8fd36804c6487e10e97fcf9": {
    "symbol": "TENDIES",
@@ -71,8 +71,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 194356,
-   "traders": 67
+   "liq": 189029,
+   "traders": 73
   },
   "0x385f4f8ae47651ce5f58f5265395a669f8281e18": {
    "symbol": "MEME",
@@ -83,8 +83,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 698848,
-   "traders": 644
+   "liq": 649439,
+   "traders": 494
   },
   "0x812486eaea648819853f8e372dc9f1516c7868bd": {
    "symbol": "UBIK",
@@ -95,8 +95,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 172398,
-   "traders": 78
+   "liq": 168966,
+   "traders": 41
   },
   "0x1a911bb954daa9cb38513423075be74450351e18": {
    "symbol": "MONITOR",
@@ -107,8 +107,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 117851,
-   "traders": 54
+   "liq": 125077,
+   "traders": 28
   },
   "0xd9db30bb0d2b8d2eae3826a1372117e058791e18": {
    "symbol": "MOO",
@@ -119,8 +119,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 150296,
-   "traders": 70
+   "liq": 159710,
+   "traders": 43
   },
   "0x42afa2124ca5a2b83898e46b2da9a190995b1e18": {
    "symbol": "SCHIFFY",
@@ -131,8 +131,8 @@
    "how": "start",
    "added": null,
    "category": "memes",
-   "liq": 159053,
-   "traders": 74
+   "liq": 163496,
+   "traders": 58
   },
   "0x39dbed3a2bd333467115de45665cc57f813c4571": {
    "symbol": "PONS",
@@ -143,8 +143,8 @@
    "how": "start",
    "added": null,
    "category": "ecosystem",
-   "liq": 2153597,
-   "traders": 2337
+   "liq": 2356397,
+   "traders": 1443
   },
   "0x0b7c6c138dc75622f4200d157b13fb93e6bd94fa": {
    "symbol": "MOW",
@@ -169,8 +169,8 @@
    "how": "start",
    "added": null,
    "category": "agents",
-   "liq": 252367,
-   "traders": 150
+   "liq": 229932,
+   "traders": 103
   },
   "0x72be1277e198d0c476869253cb4e62807e14533c": {
    "symbol": "RAETO",
@@ -181,8 +181,8 @@
    "how": "start",
    "added": null,
    "category": "agents",
-   "liq": 78789,
-   "traders": 101
+   "liq": 76856,
+   "traders": 34
   },
   "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3": {
    "symbol": "ORBIO",
@@ -193,8 +193,8 @@
    "how": "start",
    "added": null,
    "category": "agents",
-   "liq": 478590,
-   "traders": 185
+   "liq": 498383,
+   "traders": 140
   },
   "0x07ebb29a38fbcb41563817e5e19f2cec619c90d2": {
    "symbol": "BUN",
@@ -205,8 +205,8 @@
    "how": "start",
    "added": null,
    "category": "agents",
-   "liq": 221048,
-   "traders": 112
+   "liq": 230142,
+   "traders": 124
   },
   "0x88ad8ddf1e3898412146a534538d418c6f8a9062": {
    "symbol": "STANDARD",
@@ -217,8 +217,8 @@
    "how": "start",
    "added": null,
    "category": "ecosystem",
-   "liq": 2194057,
-   "traders": 56
+   "liq": 2162894,
+   "traders": 41
   },
   "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31": {
    "status": "listed",
@@ -226,8 +226,8 @@
    "since": "2026-11-27",
    "symbol": "VIRTUAL",
    "name": "Virtuals Protocol",
-   "liq": 1863730,
-   "traders": 41,
+   "liq": 1932794,
+   "traders": 46,
    "first": "2026-07-04",
    "how": "rule",
    "bad": 0,
@@ -236,14 +236,14 @@
   "0x0ddcab9ae04bda0c87ecc1640636fa11e8e613e8": {
    "symbol": "TEXEL",
    "name": "Texel",
-   "liq": 22515,
+   "liq": 20178,
    "status": "listed",
    "since": "2026-11-25",
    "how": "hand",
    "good": 0,
-   "bad": 2,
+   "bad": 3,
    "added": "2026-11-25",
-   "traders": 111,
+   "traders": 104,
    "why": "under $25K of liquidity"
   },
   "0xfce34d21a92069100e3226638140706cf03a266e": {
@@ -252,8 +252,8 @@
    "since": "2026-11-29",
    "symbol": "GLDSTN",
    "name": "Goldstein",
-   "liq": 798801,
-   "traders": 133,
+   "liq": 727577,
+   "traders": 115,
    "first": "2026-09-14",
    "how": "rule",
    "bad": 0,
@@ -265,8 +265,8 @@
    "since": "2026-11-27",
    "symbol": "HOOKR",
    "name": "Hookr.fun",
-   "liq": 265206,
-   "traders": 400,
+   "liq": 264953,
+   "traders": 316,
    "first": "2026-08-06",
    "how": "rule",
    "bad": 0,
@@ -278,8 +278,8 @@
    "since": "2026-11-28",
    "symbol": "NOVAAI",
    "name": "NovaAI",
-   "liq": 621077,
-   "traders": 190,
+   "liq": 617787,
+   "traders": 149,
    "first": "2026-08-19",
    "how": "rule",
    "bad": 0,
@@ -306,8 +306,8 @@
    "since": "2026-12-01",
    "symbol": "CHUMP",
    "name": "Chump Coin",
-   "liq": 74618,
-   "traders": 842,
+   "liq": 79432,
+   "traders": 733,
    "first": "2026-07-31",
    "how": "rule",
    "bad": 0,
@@ -338,8 +338,8 @@
    "since": "2026-12-02",
    "symbol": "ARROW",
    "name": "Arrow",
-   "liq": 68432,
-   "traders": 99,
+   "liq": 66067,
+   "traders": 114,
    "first": "2026-07-03",
    "how": "rule",
    "bad": 0,
@@ -363,8 +363,8 @@
    "since": "2026-12-04",
    "symbol": "YIELD",
    "name": "Yield",
-   "liq": 684169,
-   "traders": 204,
+   "liq": 717600,
+   "traders": 270,
    "first": "2026-11-27",
    "how": "rule",
    "bad": 0,
@@ -376,8 +376,8 @@
    "since": "2026-12-05",
    "symbol": "TIBBIR",
    "name": "Ribbita",
-   "liq": 76727,
-   "traders": 120,
+   "liq": 74088,
+   "traders": 181,
    "first": "2026-09-29",
    "how": "rule",
    "bad": 0,
@@ -389,8 +389,8 @@
    "since": "2026-12-10",
    "symbol": "CLAWDE",
    "name": "CLAWDE",
-   "liq": 189711,
-   "traders": 575,
+   "liq": 168396,
+   "traders": 1936,
    "first": "2026-12-09",
    "how": "rule",
    "bad": 0,
@@ -402,12 +402,13 @@
    "since": "2026-12-10",
    "symbol": "SHRUB",
    "name": "Lil Shrub",
-   "liq": 55543,
-   "traders": 466,
+   "liq": 13371,
+   "traders": 90,
    "first": "2026-08-30",
    "how": "rule",
-   "bad": 0,
-   "added": "2026-12-10"
+   "bad": 1,
+   "added": "2026-12-10",
+   "why": "under $25K of liquidity"
   },
   "0x363580e8dc23d367813bb061013b7d428884c4a3": {
    "status": "out",
@@ -423,12 +424,12 @@
   },
   "0xb1d3ea3466d3b0598d2f7a308840965a3b771e18": {
    "status": "watch",
-   "good": 1,
+   "good": 2,
    "since": "2026-12-10",
    "symbol": "CALYPSO",
    "name": "Calypso",
-   "liq": 63969,
-   "traders": 518,
+   "liq": 71632,
+   "traders": 976,
    "first": "2026-12-09"
   },
   "0xa6cfd360d73a38ba631b268cc81ad37fbca7560f": {
@@ -443,19 +444,39 @@
    "why": "copy",
    "until": "2026-12-24"
   },
-  "0x4dfab8c7626ad57f90b4eda818745bb8fdf620fc": {
+  "0xde09eec6f12311d98d982b07c2e0f9360dd002f9": {
    "status": "watch",
    "good": 1,
-   "since": "2026-12-10",
-   "symbol": "Poppy",
-   "name": "Justice For Poppy",
-   "liq": 51833,
-   "traders": 1222,
+   "since": "2026-12-11",
+   "symbol": "casino",
+   "name": "no crying in the casino",
+   "liq": 142283,
+   "traders": 1033,
    "first": "2026-12-10"
+  },
+  "0xe88a42a97784719caab8e73375e729414c7b8154": {
+   "status": "watch",
+   "good": 1,
+   "since": "2026-12-11",
+   "symbol": "LIFT",
+   "name": "CoinLifter",
+   "liq": 82494,
+   "traders": 831,
+   "first": "2026-12-11"
+  },
+  "0x47b537f7c2c2183967fe5ba883291b8ada490db6": {
+   "status": "watch",
+   "good": 1,
+   "since": "2026-12-11",
+   "symbol": "OFFROUTER",
+   "name": "OffRouter",
+   "liq": 51329,
+   "traders": 355,
+   "first": "2026-10-06"
   }
  },
  "stocks": {
-  "to": 135647330,
+  "to": 135964811,
   "tokens": {
    "0xc93a8c440cea26d7445df01729f193b27965099f": "WEEK",
    "0x322f0929c4625ed5bad873c95208d54e1c003b2d": "TSLA",
