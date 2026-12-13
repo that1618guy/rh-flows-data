@@ -1,10 +1,10 @@
 {
- "built": "2026-12-13T04:14:17Z",
+ "built": "2026-12-13T12:15:46Z",
  "pages": {
   "home.html": {
-   "stamp": "Data through Dec 11",
+   "stamp": "Data through Dec 12",
    "data": true,
-   "bytes": 66768
+   "bytes": 66810
   },
   "flows.html": {
    "stamp": "Data through Dec 12",
@@ -61,7 +61,7 @@
   "VIRTUAL.png"
  ],
  "capital": {
-  "through": "2026-12-11"
+  "through": "2026-12-12"
  },
  "failures": []
 }
