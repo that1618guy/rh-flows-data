@@ -1,33 +1,33 @@
 {
- "built": "2026-12-15T20:13:37Z",
+ "built": "2026-12-16T01:27:37Z",
  "pages": {
   "home.html": {
    "stamp": "Data through Dec 14",
    "data": true,
-   "bytes": 67069
+   "bytes": 67090
   },
   "flows.html": {
-   "stamp": "Data through Dec 14",
+   "stamp": "Data through Dec 15",
    "data": true,
-   "bytes": 79641
+   "bytes": 80815
   },
   "smart.html": {
-   "stamp": "Data through Dec 14",
+   "stamp": "Data through Dec 15",
    "data": true,
-   "bytes": 65168
+   "bytes": 65685
   },
   "holders.html": {
-   "stamp": "Data through Dec 14",
+   "stamp": "Data through Dec 15",
    "data": true,
-   "bytes": 54950
+   "bytes": 55595
   },
   "smart-filter.html": {
-   "stamp": "Data through Dec 14",
+   "stamp": "Data through Dec 15",
    "data": true,
-   "bytes": 102324
+   "bytes": 103830
   },
   "valuation.json": {
-   "asof": "2026-12-14",
+   "asof": "2026-12-15",
    "projects": 12
   }
  },
@@ -55,7 +55,6 @@
   "SHRUB.jpg",
   "STANDARD.png",
   "TENDIES.png",
-  "TEXEL.jpg",
   "TIBBIR.png",
   "UBIK.webp",
   "VIRTUAL.png",
