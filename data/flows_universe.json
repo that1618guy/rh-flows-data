@@ -160,5 +160,11 @@
   "address": "0x5d9144d2d017386519a7134fcc7f1e4ba22f920c",
   "name": "Lil Shrub",
   "category": "memes"
+ },
+ {
+  "symbol": "NANA",
+  "address": "0xc4a5be0df0fd20127aa554cccb3999f19f1f66d8",
+  "name": "Banana Cat",
+  "category": "memes"
  }
 ]
