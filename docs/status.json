@@ -1,33 +1,33 @@
 {
- "built": "2026-12-17T12:15:48Z",
+ "built": "2026-12-18T01:26:22Z",
  "pages": {
   "home.html": {
    "stamp": "Data through Dec 16",
    "data": true,
-   "bytes": 66945
+   "bytes": 67054
   },
   "flows.html": {
-   "stamp": "Data through Dec 16",
+   "stamp": "Data through Dec 17",
    "data": true,
-   "bytes": 81792
+   "bytes": 82225
   },
   "smart.html": {
-   "stamp": "Data through Dec 16",
+   "stamp": "Data through Dec 17",
    "data": true,
-   "bytes": 64778
+   "bytes": 65058
   },
   "holders.html": {
-   "stamp": "Data through Dec 16",
+   "stamp": "Data through Dec 17",
    "data": true,
-   "bytes": 55346
+   "bytes": 54786
   },
   "smart-filter.html": {
-   "stamp": "Data through Dec 16",
+   "stamp": "Data through Dec 17",
    "data": true,
-   "bytes": 104630
+   "bytes": 104412
   },
   "valuation.json": {
-   "asof": "2026-12-16",
+   "asof": "2026-12-17",
    "projects": 11
   }
  },
@@ -52,7 +52,6 @@
   "PRIORS.jpg",
   "RAETO.jpg",
   "SCHIFFY.jpg",
-  "SHRUB.jpg",
   "STANDARD.png",
   "TENDIES.png",
   "TIBBIR.png",
