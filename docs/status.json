@@ -1,10 +1,10 @@
 {
- "built": "2026-12-20T01:29:35Z",
+ "built": "2026-12-20T04:07:57Z",
  "pages": {
   "home.html": {
-   "stamp": "Data through Dec 18",
+   "stamp": "Data through Dec 19",
    "data": true,
-   "bytes": 66912
+   "bytes": 66871
   },
   "flows.html": {
    "stamp": "Data through Dec 19",
@@ -60,7 +60,7 @@
   "YIELD.png"
  ],
  "capital": {
-  "through": "2026-12-18"
+  "through": "2026-12-19"
  },
  "failures": []
 }
