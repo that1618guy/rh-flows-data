@@ -160,5 +160,11 @@
   "address": "0xc4a5be0df0fd20127aa554cccb3999f19f1f66d8",
   "name": "Banana Cat",
   "category": "memes"
+ },
+ {
+  "symbol": "MVON",
+  "address": "0x2708aebca02c3b13188543ed669fdd4b3d075f70",
+  "name": "MovitOn Token",
+  "category": "memes"
  }
 ]
