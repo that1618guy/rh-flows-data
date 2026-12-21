@@ -52,18 +52,8 @@ jobs:
           if scripts/store.sh cache-restore; then echo "hit=true" >> "$GITHUB_OUTPUT"; echo "cache: restored from the store"
           else echo "hit=false" >> "$GITHUB_OUTPUT"; echo "cache: none in the store"; fi
 
-      # Only until the store holds a cache: the last one this repo saved with actions/cache.
-      - name: "Flows: restore the old Actions cache (one-time)"
-        id: old_cache
-        if: steps.flows_cache.outputs.hit != 'true'
-        uses: actions/cache/restore@v4
-        with:
-          path: data/flows_cache
-          key: flows-none
-          restore-keys: flows-
-
       - name: "Flows: seed an empty cache"
-        if: steps.flows_cache.outputs.hit != 'true' && steps.old_cache.outputs.cache-matched-key == ''
+        if: steps.flows_cache.outputs.hit != 'true'
         run: |
           mkdir -p data/flows_cache
           if scripts/store.sh seed cache_seed.tar.gz "$RUNNER_TEMP/cache_seed.tar.gz"; then
