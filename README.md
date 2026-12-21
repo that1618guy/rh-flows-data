@@ -1,7 +1,9 @@
 # rh-flows-data
 
-A daily read of Robinhood Chain, published as static pages on GitHub Pages:
-https://that1618guy.github.io/rh-flows-data/
+The code for a daily read of Robinhood Chain. The workflows run here; everything they make (the pages below, the
+DefiLlama and stock-token set, the chain cache, the token list and each step's output) goes to a private repo,
+`that1618guy/rh-flows-store`, which the State of Robinhood Chain site's build reads. `scripts/store.sh` reads and
+writes it; `scripts/quiet.sh` keeps each step's output out of these public logs.
 
 | File | What |
 |---|---|

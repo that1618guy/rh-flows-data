@@ -2,9 +2,10 @@ name: Site data
 
 # The rate-limited public fetches for the State of Robinhood Chain site: DefiLlama (fetch.py, fetch_economies.py),
 # then the stock tokens from the chain RPC and GeckoTerminal (fetch_stocks.py), on the cutoff day derive.py sets.
-# Published at docs/site-data/ on the Pages site only when every step succeeds, so the files there are always one
-# consistent set, and only once DefiLlama has the previous UTC day (the cutoff); until then the last set stays. The set and the stock cache are release assets (release "site-data"), replaced on each run, so neither
-# grows the git history; pages.yml deploys the set to Pages.
+# Published to the private store (that1618guy/rh-flows-store, branch site-data, one commit replaced on each run) only
+# when every step succeeds, so the files there are always one consistent set, and only once DefiLlama has the previous
+# UTC day (the cutoff); until then the last set stays. The stock cache is kept beside it. This repo is public: every
+# step's output goes to the store (scripts/quiet.sh), so these logs say only ok, failed, or the dates.
 #
 # Started by Flows data finishing (which the Worker starts at 00:45 UTC), so it doesn't wait on GitHub's schedule. If
 # the set isn't out, or capital stopped a day short, the retry job waits 2 hours, then starts a catch-up Flows run
@@ -19,7 +20,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write             # to replace the release assets
+  contents: read              # the set goes to the store, not here
 
 jobs:
   fetch:
@@ -36,6 +37,9 @@ jobs:
       cancel-in-progress: false
     outputs:
       act: ${{ steps.publish.outputs.act }}
+    env:
+      STORE_KEY: ${{ secrets.STORE_WRITE_KEY }}
+      RUN_TAG: ${{ github.run_id }}-${{ github.run_attempt }}-site-data
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,15 +49,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Restore the stock cache
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Restore the last set and the stock cache
         run: |
-          mkdir -p data/stocks
-          gh release download site-data --pattern stocks-cache.tar.gz --dir "$RUNNER_TEMP" \
-            && tar -xzf "$RUNNER_TEMP/stocks-cache.tar.gz" -C data/stocks \
-            || echo "::warning title=Site data::no stock cache in the release; fetch_stocks.py rebuilds it (slow)"
-          ls data/stocks | head
+          mkdir -p data/stocks "$RUNNER_TEMP/site-data"
+          scripts/store.sh site-get "$RUNNER_TEMP/site-data" || echo "no set in the store yet"
+          [ -f "$RUNNER_TEMP/stocks-cache.tar.gz" ] && tar -xzf "$RUNNER_TEMP/stocks-cache.tar.gz" -C data/stocks \
+            && echo "stock cache: restored" \
+            || echo "::warning title=Site data::no stock cache in the store; fetch_stocks.py rebuilds it (slow)"
 
       - name: Fetch
         id: fetch
@@ -64,8 +66,8 @@ jobs:
         run: |
           export FETCH_DATE=$(date -u +%F)
           echo "FETCH_DATE=$FETCH_DATE" >> "$GITHUB_ENV"
-          python scripts/fetch.py
-          python scripts/derive.py
+          scripts/quiet.sh fetch python scripts/fetch.py
+          scripts/quiet.sh derive python scripts/derive.py
           lfd=$(python -c "import json;print(json.load(open('data/latest/rh_series.json'))['last_full_day'])")
           want=$(date -u -d yesterday +%F)
           if [ "$lfd" != "$want" ]; then
@@ -74,8 +76,8 @@ jobs:
             exit 0
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
-          python scripts/fetch_stocks.py
-          python scripts/fetch_economies.py
+          scripts/quiet.sh fetch-stocks python scripts/fetch_stocks.py
+          scripts/quiet.sh fetch-economies python scripts/fetch_economies.py
 
       - name: Publish the set and the stock cache
         id: publish
@@ -83,14 +85,11 @@ jobs:
         env:
           OK: ${{ steps.fetch.outcome == 'success' && steps.fetch.outputs.ready == 'true' }}
           WHY: ${{ steps.fetch.outcome != 'success' && 'fetch failed' || 'previous day not on DefiLlama yet' }}
-          GH_TOKEN: ${{ github.token }}
         run: |
-          out="$RUNNER_TEMP/site-data"; mkdir -p "$out"
-          gh release view site-data >/dev/null 2>&1 || gh release create site-data --title "Site data" \
-            --notes "Latest DefiLlama and stock-token set (site-data.tar.gz, served on Pages at /site-data/) and the stock cache (stocks-cache.tar.gz). Replaced on each run."
-          gh release download site-data --pattern site-data.tar.gz --dir "$RUNNER_TEMP/old" 2>/dev/null \
-            && tar -xzf "$RUNNER_TEMP/old/site-data.tar.gz" -C "$out" || true
-          python - <<'PY'
+          out="$RUNNER_TEMP/site-data"; mkdir -p "$out"        # the last set, from the restore step
+          LOGS=${LOGS:-$RUNNER_TEMP/logs}; mkdir -p "$LOGS"
+          export FETCH_DATE=${FETCH_DATE:-$(date -u +%F)}
+          python - >> "$LOGS/publish.txt" 2>&1 <<'PY'
           import datetime as dt, glob, json, os, shutil
           out, ok = os.path.join(os.environ["RUNNER_TEMP"], "site-data"), os.environ["OK"] == "true"
           sp = os.path.join(out, "status.json")
@@ -122,15 +121,14 @@ jobs:
           print(act, json.dumps({k: v for k, v in st.items() if k != "files"}, indent=1))
           PY
           act=$(cat "$RUNNER_TEMP/act")
-          echo "act=$act" >> "$GITHUB_OUTPUT"
-          if [ "$act" != keep ] && [ -f "$out/status.json" ]; then
-            tar -czf "$RUNNER_TEMP/site-data.tar.gz" -C "$out" .
-            gh release upload site-data "$RUNNER_TEMP/site-data.tar.gz" --clobber
-          fi
+          echo "act=$act" >> "$GITHUB_OUTPUT"; echo "site data: $act"
           if [ "$act" = publish ]; then
             tar -czf "$RUNNER_TEMP/stocks-cache.tar.gz" -C data/stocks .
-            gh release upload site-data "$RUNNER_TEMP/stocks-cache.tar.gz" --clobber
+            scripts/store.sh site-put "$out" "$RUNNER_TEMP/stocks-cache.tar.gz"
+          elif [ "$act" != keep ] && [ -f "$out/status.json" ]; then
+            scripts/store.sh site-put "$out"
           fi
+          scripts/store.sh close
 
   # After the run the Worker chain started: if today's set isn't out (act is mark, or the step never got that far) or
   # capital stopped short of yesterday (DefiLlama's bridge figure for the day wasn't out yet), wait 2 hours, then
@@ -145,10 +143,15 @@ jobs:
       actions: write          # to start the two runs
       contents: read
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
       - name: Wait 2 hours and start the catch-up, if needed
         env:
           GH_TOKEN: ${{ github.token }}
           ACT: ${{ needs.fetch.outputs.act }}
+          STORE_KEY: ${{ secrets.STORE_WRITE_KEY }}
         run: |
           want=$(date -u -d yesterday +%F)
           # Second stop, apart from the catch-up run's name: once a catch-up Flows run has started today (UTC), no
@@ -159,8 +162,7 @@ jobs:
           }
           n=$(caught_up)
           if [ "$n" != 0 ]; then echo "a catch-up Flows run already started today ($n): no retry"; exit 0; fi
-          cap=$(gh api "repos/$GITHUB_REPOSITORY/contents/docs/status.json?ref=main" --jq .content | base64 -d \
-                | python3 -c "import json,sys;print((json.load(sys.stdin).get('capital') or {}).get('through') or '')" || true)
+          cap=$(scripts/store.sh capital-through || true); scripts/store.sh close
           echo "site data: ${ACT:-no result}; capital through: ${cap:-unknown}; want $want"
           why=""
           [ "$ACT" = publish ] || [ "$ACT" = keep ] || why="site data not out"
@@ -173,12 +175,3 @@ jobs:
           gh workflow run daily.yml -R "$GITHUB_REPOSITORY" --ref main -f catchup=true
           gh workflow run site-data.yml -R "$GITHUB_REPOSITORY" --ref main
           echo "started a catch-up Flows run and Site data"
-
-  pages:
-    needs: fetch
-    if: always() && needs.fetch.result != 'skipped'
-    uses: ./.github/workflows/pages.yml
-    permissions:
-      contents: read
-      pages: write
-      id-token: write

@@ -3,3 +3,8 @@ data/latest/
 data/stocks/
 docs/site-data/
 __pycache__/
+
+# kept in the private store (scripts/store.sh), never committed here
+docs/
+data/flows_universe.json
+data/universe_state.json

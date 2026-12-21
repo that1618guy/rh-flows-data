@@ -1,8 +1,10 @@
 name: Flows data
 
-# Reads Robinhood Chain once a day and publishes to docs/ (GitHub Pages; pages.yml deploys it): the home, Flows,
-# Smart money and Holders pages (home.html, flows.html, smart.html, holders.html), the token logos (logos/), the
-# revenue multiple's data for the Projects page (valuation.json), and status.json.
+# Reads Robinhood Chain once a day and publishes to the private store, that1618guy/rh-flows-store (its main branch,
+# docs/): the home, Flows, Smart money, Holders and Smart Filter pages, the token logos (logos/), the revenue
+# multiple's data for the Projects page (valuation.json), and status.json. The chain cache, the token list and each
+# step's output live there too. This repo is public and keeps only the code: every step's output goes to the store
+# (scripts/quiet.sh), so these logs say only ok or failed. scripts/store.sh does the reading and writing.
 # Started at 00:45 UTC by the sob-rh-trigger Cloudflare Worker (GitHub's own schedule can run hours late, so it is only
 # the backup). When it finishes, site-data.yml starts. A catch-up run (started by site-data.yml 2 hours later when
 # capital or the site data came up a day short) reads capital again and rebuilds the home page, nothing else.
@@ -18,7 +20,7 @@ on:
         default: false
 
 permissions:
-  contents: write             # to commit docs/
+  contents: read              # nothing is committed here: the output goes to the store
 
 concurrency:
   group: daily-refresh        # never two runs at once
@@ -28,6 +30,9 @@ jobs:
   flows:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      STORE_KEY: ${{ secrets.STORE_WRITE_KEY }}
+      RUN_TAG: ${{ github.run_id }}-${{ github.run_attempt }}-flows
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,24 +42,34 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: "Store: open"
+        run: |
+          scripts/store.sh open && echo "store: open"
+
       - name: "Flows: restore the chain cache"
         id: flows_cache
+        run: |
+          if scripts/store.sh cache-restore; then echo "hit=true" >> "$GITHUB_OUTPUT"; echo "cache: restored from the store"
+          else echo "hit=false" >> "$GITHUB_OUTPUT"; echo "cache: none in the store"; fi
+
+      # Only until the store holds a cache: the last one this repo saved with actions/cache.
+      - name: "Flows: restore the old Actions cache (one-time)"
+        id: old_cache
+        if: steps.flows_cache.outputs.hit != 'true'
         uses: actions/cache/restore@v4
         with:
           path: data/flows_cache
-          key: flows-${{ github.run_id }}-${{ github.run_attempt }}
+          key: flows-none
           restore-keys: flows-
 
       - name: "Flows: seed an empty cache"
-        if: steps.flows_cache.outputs.cache-matched-key == ''
-        env:
-          GH_TOKEN: ${{ github.token }}
+        if: steps.flows_cache.outputs.hit != 'true' && steps.old_cache.outputs.cache-matched-key == ''
         run: |
           mkdir -p data/flows_cache
-          if gh release download cache-seed --pattern cache_seed.tar.gz --dir "$RUNNER_TEMP"; then
-            tar -xzf "$RUNNER_TEMP/cache_seed.tar.gz" -C data/flows_cache
+          if scripts/store.sh seed cache_seed.tar.gz "$RUNNER_TEMP/cache_seed.tar.gz"; then
+            tar -xzf "$RUNNER_TEMP/cache_seed.tar.gz" -C data/flows_cache; echo "cache: seeded"
           else
-            echo "::warning title=Flows::no cache-seed release, starting from yesterday"
+            echo "::warning title=Flows::no cache seed in the store, starting from yesterday"
           fi
 
       # The token list keeps itself (scripts/universe.py; the rules are at the top of that file, the hand overrides in
@@ -65,13 +80,14 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: >-
-          python scripts/universe.py rules --universe data/flows_universe.json --state data/universe_state.json
+          scripts/quiet.sh list-rules python scripts/universe.py rules --universe data/flows_universe.json --state data/universe_state.json
           --rules data/universe_rules.json --cache data/flows_cache --docs docs
 
       # Clear the folders of tokens that are no longer on the list. A no-op on most nights.
       - name: "Flows: drop tokens that left the universe"
         run: |
-          python - <<'PY'
+          LOGS=${LOGS:-$RUNNER_TEMP/logs}; mkdir -p "$LOGS"
+          python - >> "$LOGS/drop.txt" 2>&1 <<'PY'
           import json, os, shutil
           keep = {t["symbol"] for t in json.load(open("data/flows_universe.json"))}
           for d in sorted(os.listdir("data/flows_cache")):
@@ -86,39 +102,35 @@ jobs:
         continue-on-error: true
         timeout-minutes: 60
         run: >-
-          python scripts/flows_engine.py --universe data/flows_universe.json --cache data/flows_cache
+          scripts/quiet.sh read python scripts/flows_engine.py --universe data/flows_universe.json --cache data/flows_cache
           --days 30 --max-new 3 --budget-min 20 --workers 3
 
       - name: "Capital: seed empty state"
         if: hashFiles('data/flows_cache/capital/USDG.json') == ''
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p data/flows_cache/capital
-          gh release download capital-seed --pattern capital_seed.tar.gz --dir "$RUNNER_TEMP" \
+          scripts/store.sh seed capital_seed.tar.gz "$RUNNER_TEMP/capital_seed.tar.gz" \
             && tar -xzf "$RUNNER_TEMP/capital_seed.tar.gz" -C data/flows_cache/capital \
-            || echo "::warning title=Capital::no capital-seed release"
+            || echo "::warning title=Capital::no capital seed in the store"
 
       - name: "Token facts and logos"
         if: ${{ !inputs.catchup }}
         id: meta
         continue-on-error: true
-        run: python scripts/token_meta.py data/flows_universe.json data/flows_cache/tokens_meta.json data/flows_cache/logos
+        run: scripts/quiet.sh token-facts python scripts/token_meta.py data/flows_universe.json data/flows_cache/tokens_meta.json data/flows_cache/logos
 
       - name: "Capital: read"
         id: capital
         continue-on-error: true
-        run: python scripts/capital.py data/flows_cache data/flows_cache/capital.json
+        run: scripts/quiet.sh capital python scripts/capital.py data/flows_cache data/flows_cache/capital.json
 
       - name: "Holders: seed empty states"
         if: hashFiles('data/flows_cache/holders/*.state.json.gz') == ''
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p data/flows_cache/holders
-          gh release download cache-seed --pattern cache_seed.tar.gz --dir "$RUNNER_TEMP" --skip-existing \
+          { [ -f "$RUNNER_TEMP/cache_seed.tar.gz" ] || scripts/store.sh seed cache_seed.tar.gz "$RUNNER_TEMP/cache_seed.tar.gz"; } \
             && tar -xzf "$RUNNER_TEMP/cache_seed.tar.gz" -C data/flows_cache ./holders \
-            || echo "::warning title=Holders::no holder states in the cache-seed release"
+            || echo "::warning title=Holders::no holder states in the store's cache seed"
 
       - name: "Holders: roll forward"
         if: ${{ !inputs.catchup }}
@@ -127,36 +139,38 @@ jobs:
         run: |
           # One token never stops the rest: a state whose token left the cache is skipped, a failed roll is warned
           # about and the loop goes on, and the step fails at the end if any roll failed (status.json records it).
+          LOGS=${LOGS:-$RUNNER_TEMP/logs}; mkdir -p "$LOGS"
           failed=""
           for f in data/flows_cache/holders/*.state.json.gz; do
             sym=$(basename "$f" .state.json.gz)
-            if [ ! -d "data/flows_cache/$sym" ]; then echo "$sym: no token folder in the cache, skipped"; continue; fi
-            python scripts/holders_state.py roll "$f" data/flows_cache || { echo "::warning title=Holders::$sym didn't roll forward"; failed="$failed $sym"; }
+            if [ ! -d "data/flows_cache/$sym" ]; then echo "$sym: no token folder in the cache, skipped" >> "$LOGS/holders-roll.txt"; continue; fi
+            python scripts/holders_state.py roll "$f" data/flows_cache >> "$LOGS/holders-roll.txt" 2>&1 || failed="$failed $sym"
           done
-          if [ -n "$failed" ]; then echo "roll failed for:$failed"; exit 1; fi
+          if [ -n "$failed" ]; then echo "::warning title=Holders::roll failed for:$failed"; exit 1; fi
+          echo "holders-roll: ok"
 
       - name: "Page: home"
         id: home
         continue-on-error: true
-        run: python scripts/build_home.py data/flows_cache data/flows_cache/home.html
+        run: scripts/quiet.sh page-home python scripts/build_home.py data/flows_cache data/flows_cache/home.html
 
       - name: "Page: flows"
         if: ${{ !inputs.catchup }}
         id: flows
         continue-on-error: true
-        run: python scripts/build_flows_page.py data/flows_cache data/flows_cache/page.html
+        run: scripts/quiet.sh page-flows python scripts/build_flows_page.py data/flows_cache data/flows_cache/page.html
 
       - name: "Page: smart money"
         if: ${{ !inputs.catchup }}
         id: smart
         continue-on-error: true
-        run: python scripts/build_smart_page.py data/flows_cache data/flows_cache/smart.html
+        run: scripts/quiet.sh page-smart python scripts/build_smart_page.py data/flows_cache data/flows_cache/smart.html
 
       - name: "Page: holders"
         if: ${{ !inputs.catchup }}
         id: holders
         continue-on-error: true
-        run: python scripts/build_holders_page.py data/flows_cache data/flows_cache/holders.html
+        run: scripts/quiet.sh page-holders python scripts/build_holders_page.py data/flows_cache data/flows_cache/holders.html
 
       - name: "Smart Filter: restore the log"
         if: ${{ !inputs.catchup && hashFiles('data/flows_cache/smart_filter_log.json') == '' }}
@@ -166,20 +180,20 @@ jobs:
         if: ${{ !inputs.catchup }}
         id: filter
         continue-on-error: true
-        run: python scripts/build_smart_filter_page.py data/flows_cache data/flows_cache/smart-filter.html
+        run: scripts/quiet.sh page-smart-filter python scripts/build_smart_filter_page.py data/flows_cache data/flows_cache/smart-filter.html
 
       - name: "Projects: revenue multiple"
         if: ${{ !inputs.catchup }}
         id: valuation
         continue-on-error: true
-        run: python scripts/revenue_multiple.py data/flows_cache/valuation.json
+        run: scripts/quiet.sh revenue-multiple python scripts/revenue_multiple.py data/flows_cache/valuation.json
 
       - name: "Alerts: post to Discord"
         if: ${{ !inputs.catchup }}
         continue-on-error: true
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: python scripts/post_alerts.py data/flows_cache data/universe_state.json
+        run: scripts/quiet.sh alerts python scripts/post_alerts.py data/flows_cache data/universe_state.json
 
       # Last, so the list never holds up the pages or the Discord post. First the night is counted: who has gone
       # quiet and is dropped, who has passed the rule and starts being read in. What changes here shows on the pages
@@ -190,7 +204,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 30
         run: >-
-          python scripts/universe.py scan --universe data/flows_universe.json --state data/universe_state.json
+          scripts/quiet.sh list-scan python scripts/universe.py scan --universe data/flows_universe.json --state data/universe_state.json
           --rules data/universe_rules.json --cache data/flows_cache --docs docs
 
       # Then a newcomer's 30 days of flows and its holder scan go to data/flows_cache/warming/, apart from the listed
@@ -202,19 +216,17 @@ jobs:
         continue-on-error: true
         timeout-minutes: 90
         run: >-
-          python scripts/universe.py warm --universe data/flows_universe.json --state data/universe_state.json
+          scripts/quiet.sh list-warm python scripts/universe.py warm --universe data/flows_universe.json --state data/universe_state.json
           --rules data/universe_rules.json --cache data/flows_cache --docs docs --budget-min 60
 
-      - name: "Flows: save the chain cache"
+      - name: "Flows: save the chain cache to the store"
         if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: data/flows_cache
-          key: flows-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          scripts/store.sh cache-save && echo "cache: saved"
 
       # Publish whatever exists (a failed step leaves its last good file in place), with status.json recording each
       # page's date, the logos and which steps failed.
-      - name: Publish to docs/
+      - name: Publish to the store
         if: always()
         env:
           READ: ${{ steps.read.outcome }}
@@ -236,7 +248,8 @@ jobs:
           done
           [ -d data/flows_cache/logos ] && cp -f data/flows_cache/logos/* docs/logos/ 2>/dev/null || true
           rm -f docs/valuation.html        # the section is built by the site now, from valuation.json
-          python - <<'PY'
+          LOGS=${LOGS:-$RUNNER_TEMP/logs}; mkdir -p "$LOGS"
+          python - >> "$LOGS/publish.txt" 2>&1 <<'PY'
           import datetime as dt, json, os, re
           st = {"built": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "pages": {}}
           for f, i in (("home.html", "home"), ("flows.html", "flows"), ("smart.html", "smart-money"), ("holders.html", "holders"), ("smart-filter.html", "smart-filter")):
@@ -270,22 +283,10 @@ jobs:
           st["failures"] = [k for k, e in steps.items() if os.environ.get(e) not in ("success", "skipped", "")]
           json.dump(st, open("docs/status.json", "w"), indent=1)
           print(json.dumps(st, indent=1))
+          print("failures:", ", ".join(st["failures"]) or "none")
           PY
-          touch docs/.nojekyll
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A docs
-          git add data/flows_universe.json data/universe_state.json 2>/dev/null || true      # the list and its memory
-          git diff --cached --quiet && exit 0
-          git commit -m "Flows data $(date -u -d yesterday +%F)"
-          git pull --rebase
-          git push
+          scripts/store.sh publish "$RUN_TAG" "Flows data $(date -u -d yesterday +%F)${{ inputs.catchup && ', catch-up' || '' }}" && echo "store: published"
 
-  pages:
-    needs: flows
-    if: always()
-    uses: ./.github/workflows/pages.yml
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
+      - name: "Store: close"
+        if: always()
+        run: scripts/store.sh close
