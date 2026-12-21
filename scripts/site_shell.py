@@ -21,6 +21,9 @@ TOOLS = [
     ]),
 ]
 TOOL_NAMES = {i: n for _, items in TOOLS for i, n, _ in items}
+# Who each group is for, shown at the right end of its menu heading. Tokens needs a member login on stateofblocks.com.
+GROUP_TAG = {"Tokens": "Members", "Ecosystem": "Free"}
+MEMBERS = '<span class="mtag">Members</span>'   # the same tag, where a page links to a members-only tool
 
 MARK = ('<span class="mark" aria-hidden="true"><svg viewBox="0 0 96 96"><g transform="translate(13 13) scale(0.73)"><path fill="currentColor" '
         'd="M80.4 43.8 L64.9 37.0 L50.0 42.9 Q50.6 49.6 45.5 59.7 L15.7 72.9 L15.6 84.4 L33.2 91.9 L80.0 71.3 Z M80.3 11.2 L62.7 4.0 L15.7 22.8 '
@@ -79,7 +82,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .menu .wrap{position:relative}
 .sheet{position:absolute;top:8px;left:calc(max(40px,env(safe-area-inset-left,0px)) + 250px);width:min(600px,calc(100vw - 40px));display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;padding:18px;background:var(--panel);border:1px solid var(--line-2);border-radius:14px;box-shadow:0 24px 60px -18px rgba(0,0,0,.55);pointer-events:auto;transform-origin:top left;animation:pop .16s ease}
 @keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.sheet h4{margin:4px 10px 6px;font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--soft2)}
+.sheet h4{margin:4px 10px 6px;font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--soft2);display:flex;justify-content:space-between;gap:12px}
+.mtag{font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--soft2);white-space:nowrap}
 .sheet a{display:block;padding:9px 10px;border-radius:9px;text-decoration:none}
 .sheet a:hover,.sheet a.on{background:var(--raised)}
 .sheet a b{display:block;font:600 16px var(--tight);letter-spacing:-.01em}
@@ -318,7 +322,8 @@ def header(active, stamp, href):
     """active: 'home' or a tool id. href(id) gives the link for a view."""
     cols, on = "", ' class="on"'
     for group, items in TOOLS:
-        cols += f"<div><h4>{group}</h4>" + "".join(
+        tag = f'<span class="gtag">{GROUP_TAG[group]}</span>' if group in GROUP_TAG else ""
+        cols += f"<div><h4><span>{group}</span>{tag}</h4>" + "".join(
             f'<a href="{href(i)}" data-nav="{i}"{on if i == active else ""}><b>{html.escape(n)}</b><span>{html.escape(d)}</span></a>'
             for i, n, d in items) + "</div>"
     tool = active != "home"

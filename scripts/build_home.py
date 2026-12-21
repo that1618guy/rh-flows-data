@@ -317,7 +317,7 @@ def view(m, href=lambda i: f"/{i}"):
 
 <section class="sec">
 <div class="sec-h"><div><h2>Where it went</h2><p>What wallets bought and sold across {m['n_tokens']} RH tokens, {span}.{idx7}</p></div>
-<a class="more" href="{href('flows')}">All token flows →</a></div>
+<a class="more" href="{href('flows')}">All token flows → {SH.MEMBERS}</a></div>
 {where(m, href)}
 </section>
 
