@@ -1,7 +1,7 @@
 {
  "add": ["0x0ddcab9ae04bda0c87ecc1640636fa11e8e613e8"],
  "keep": [],
- "block": [],
+ "block": ["NOVAAI", "0x51250b135174ca09450ec01c4aff73cf69dbb590"],
  "category": {},
  "name": {}
 }
