@@ -5,7 +5,9 @@
 #   store.sh cache-restore         data/flows_cache from the store's cache branch (exit 1 if there is none)
 #   store.sh seed NAME DEST        the starting archive NAME (e.g. cache_seed.tar.gz) from the seeds branch, to DEST
 #   store.sh publish LOGNAME MSG   docs/, the token list state and $LOGS back to the store's main, and push
-#   store.sh cache-save            data/flows_cache to the cache branch (one commit, replaced)
+#   store.sh cache-save [keep]     data/flows_cache to the cache branch (one commit, replaced). With keep (tonight's
+#                                  cache came from the store, so the branch holds a good night), the branch as it
+#                                  stood is kept first as cache-prev: a night to go back to if tonight's is bad
 #   store.sh site-get DIR          the site-data set into DIR, and stocks-cache.tar.gz into $RUNNER_TEMP (exit 1 if none)
 #   store.sh site-put DIR [STOCKS] DIR (and the stock cache archive) to the site-data branch (one commit, replaced)
 #   store.sh capital-through       print the date capital reached, from the store's docs/status.json
@@ -66,6 +68,12 @@ case "${1:-}" in
     for i in 1 2 3; do git -C "$STORE" pull -q --rebase origin main && git -C "$STORE" push -q origin HEAD:main && exit 0; sleep 5; done
     echo "::error title=Store::could not push to the store"; exit 1 ;;
   cache-save)
+    if [ "${2:-}" = keep ]; then             # cache -> cache-prev on the store itself, before cache is replaced
+      d=$T/cache-prev; rm -rf "$d"
+      if branch cache "$d" && git -C "$d" push -q -f "$REMOTE" HEAD:refs/heads/cache-prev; then echo "cache: last night's kept as cache-prev"
+      else echo "::warning title=Cache::couldn't keep last night's cache as cache-prev"; fi
+      rm -rf "$d"
+    fi
     local_dir=$T/cache-out; rm -rf "$local_dir"; mkdir -p "$local_dir"
     tar -czf - -C data/flows_cache . | split -b 45m - "$local_dir/flows_cache.tar.gz.part-"
     orphan_push cache "$local_dir"; rm -rf "$local_dir" ;;

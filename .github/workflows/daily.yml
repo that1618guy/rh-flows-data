@@ -54,10 +54,11 @@ jobs:
 
       - name: "Flows: seed an empty cache"
         if: steps.flows_cache.outputs.hit != 'true'
+        id: seed
         run: |
           mkdir -p data/flows_cache
           if scripts/store.sh seed cache_seed.tar.gz "$RUNNER_TEMP/cache_seed.tar.gz"; then
-            tar -xzf "$RUNNER_TEMP/cache_seed.tar.gz" -C data/flows_cache; echo "cache: seeded"
+            tar -xzf "$RUNNER_TEMP/cache_seed.tar.gz" -C data/flows_cache; echo "cache: seeded"; echo "seeded=true" >> "$GITHUB_OUTPUT"
           else
             echo "::warning title=Flows::no cache seed in the store, starting from yesterday"
           fi
@@ -67,6 +68,7 @@ jobs:
       # blocked by hand is off tonight's pages. Everything slow is at the end of the job.
       - name: "Token list: hand overrides"
         if: ${{ !inputs.catchup }}
+        id: rules
         continue-on-error: true
         timeout-minutes: 5
         run: >-
@@ -136,7 +138,7 @@ jobs:
             if [ ! -d "data/flows_cache/$sym" ]; then echo "$sym: no token folder in the cache, skipped" >> "$LOGS/holders-roll.txt"; continue; fi
             python scripts/holders_state.py roll "$f" data/flows_cache >> "$LOGS/holders-roll.txt" 2>&1 || failed="$failed $sym"
           done
-          if [ -n "$failed" ]; then echo "::warning title=Holders::roll failed for:$failed"; exit 1; fi
+          if [ -n "$failed" ]; then echo "::warning title=Holders::roll failed or stopped at a missing day for:$failed"; exit 1; fi
           echo "holders-roll: ok"
 
       - name: "Page: home"
@@ -209,16 +211,23 @@ jobs:
           scripts/quiet.sh list-warm python scripts/universe.py warm --universe data/flows_universe.json --state data/universe_state.json
           --rules data/universe_rules.json --cache data/flows_cache --docs docs --budget-min 60
 
+      # keep: tonight started from the store's cache, so that cache is a good night and is kept as cache-prev first.
+      # A night that started from the seed saves its cache but leaves cache-prev alone, so it still holds a good one.
       - name: "Flows: save the chain cache to the store"
         if: always()
+        id: save
         run: |
-          scripts/store.sh cache-save && echo "cache: saved"
+          scripts/store.sh cache-save ${{ steps.flows_cache.outputs.hit == 'true' && 'keep' || '' }} && echo "cache: saved"
 
       # Publish whatever exists (a failed step leaves its last good file in place), with status.json recording each
       # page's date, the logos and which steps failed.
       - name: Publish to the store
         if: always()
         env:
+          RULES: ${{ steps.rules.outcome }}
+          CACHE_HIT: ${{ steps.flows_cache.outputs.hit }}
+          SEEDED: ${{ steps.seed.outputs.seeded }}
+          SAVE: ${{ steps.save.outcome }}
           READ: ${{ steps.read.outcome }}
           META: ${{ steps.meta.outcome }}
           CAPITAL: ${{ steps.capital.outcome }}
@@ -267,10 +276,13 @@ jobs:
               st["capital"] = {"through": json.load(open("data/flows_cache/capital.json"))["asof"]}
           except (OSError, ValueError, KeyError):
               st["capital"] = None
-          steps = {"read the chain": "READ", "token facts": "META", "capital": "CAPITAL", "holders roll": "ROLL", "home": "HOME",
+          steps = {"token list hand overrides": "RULES", "chain cache save": "SAVE", "read the chain": "READ", "token facts": "META", "capital": "CAPITAL", "holders roll": "ROLL", "home": "HOME",
                    "flows": "FLOWS", "smart money": "SMART", "holders": "HOLDERS", "revenue multiple": "VALUATION", "smart filter": "FILTER",
                    "token list": "LIST", "token list read-in": "WARM"}
           st["failures"] = [k for k, e in steps.items() if os.environ.get(e) not in ("success", "skipped", "")]
+          if os.environ.get("CACHE_HIT") != "true":    # the store's cache didn't restore: tonight started from the seed
+              st["failures"].insert(0, "chain cache restore (started from the seed)" if os.environ.get("SEEDED") == "true"
+                                    else "chain cache restore (no cache and no seed)")
           json.dump(st, open("docs/status.json", "w"), indent=1)
           print(json.dumps(st, indent=1))
           print("failures:", ", ".join(st["failures"]) or "none")

@@ -91,13 +91,16 @@ def roll(state_path, flows_dir):
     tdir = os.path.join(flows_dir, state["symbol"])
     days = sorted(fn[:10] for fn in os.listdir(tdir) if fn[:4].isdigit() and fn.endswith(".json.gz"))
     new = [d for d in days if d > state["asof"]]
+    stopped = None                        # why the roll stopped short of the newest day file, if it did
     # only consecutive days: a gap would make balances wrong
     for d in new:
         if (dt.date.fromisoformat(d) - dt.date.fromisoformat(state["asof"])).days != 1:
+            stopped = f"no day file for {(dt.date.fromisoformat(state['asof']) + dt.timedelta(days=1)).isoformat()}"
             break
         with gzip.open(os.path.join(tdir, f"{d}.json.gz"), "rt") as f:
             day = json.load(f)
         if "moves" not in day:
+            stopped = f"{d} has no transfers in its day file"
             break
         apply_day(state, d, day["moves"])
         if day.get("price_close"):
@@ -106,6 +109,7 @@ def roll(state_path, flows_dir):
     with gzip.open(tmp, "wt") as f:
         json.dump(state, f, separators=(",", ":"))
     os.replace(tmp, state_path)
+    state["_stopped"] = stopped
     return state
 
 
@@ -114,5 +118,7 @@ if __name__ == "__main__":
         s = init(sys.argv[2], sys.argv[3], sys.argv[4]); print(s["symbol"], "state through", s["asof"], len(s["addrs"]), "addresses")
     elif sys.argv[1] == "roll":
         s = roll(sys.argv[2], sys.argv[3]); print(s["symbol"], "state through", s["asof"])
+        if s["_stopped"]:                 # the days that are there are kept; the step records the stop as a failure
+            print(f"{s['symbol']}: roll stopped at {s['asof']}: {s['_stopped']}", file=sys.stderr); sys.exit(3)
     else:
         raise SystemExit(__doc__)
