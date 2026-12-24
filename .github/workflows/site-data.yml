@@ -38,7 +38,7 @@ jobs:
     outputs:
       skip: ${{ steps.flows.outputs.skip || steps.today.outputs.skip }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: github.event_name == 'schedule'
         with:
           ref: main
@@ -92,11 +92,11 @@ jobs:
       STORE_KEY: ${{ secrets.STORE_WRITE_KEY }}
       RUN_TAG: ${{ github.run_id }}-${{ github.run_attempt }}-site-data
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -194,7 +194,7 @@ jobs:
       actions: write          # to start the two runs
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
 
