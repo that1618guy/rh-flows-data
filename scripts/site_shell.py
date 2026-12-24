@@ -259,6 +259,7 @@ footer span{max-width:70ch}
   .lede{font-size:16.5px}
   .row{grid-template-columns:18px 32px minmax(0,1fr) 84px}
   .row .bar{display:none}
+  .row .sub,.row .val small{white-space:normal}     /* a phone wraps the small lines instead of cutting them */
   .nav [data-top="home"]{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -412,7 +412,8 @@ a.row{text-decoration:none;color:inherit}
   .tile:nth-child(n+3){border-top:1px solid var(--line)}
   .top .row,.top.one .row{grid-template-columns:18px 32px minmax(0,1fr) 124px}
 }
-@media (max-width:560px){.strip{grid-template-columns:1fr}.cell{border-left:0!important;border-top:1px solid var(--line)}.cell:first-child{border-top:0}}
+@media (max-width:560px){.strip{grid-template-columns:1fr}.cell{border-left:0!important;border-top:1px solid var(--line)}.cell:first-child{border-top:0}
+  .t-s{white-space:normal}}
 """
 
 JS = r"""

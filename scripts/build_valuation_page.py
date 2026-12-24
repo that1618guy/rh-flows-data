@@ -77,6 +77,7 @@ CSS = r"""
 #v-tbl .tag{margin-left:8px}
 #val-sec .panel{padding:18px 22px 6px}
 #val-sec .sec-h p{max-width:76ch}
+@media (max-width:420px){#v-sort button{padding:7px 10px}}   /* all three orders fit a phone */
 """
 
 JS = r"""
