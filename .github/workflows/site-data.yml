@@ -101,7 +101,7 @@ jobs:
               for f in glob.glob(os.path.join(out, "*")):
                   os.remove(f)
               latest = sorted(os.path.basename(f) for f in glob.glob("data/latest/*.json"))
-              stocks = ["supply_daily.json", "gt.json"]          # the stock cache files the site reads directly
+              stocks = ["supply_daily.json", "gt.json", "base.json"]   # the stock cache files the site reads directly (base.json: each day's last block, for the agents page)
               for f in latest:
                   shutil.copy(os.path.join("data/latest", f), os.path.join(out, f))
               for f in stocks:
