@@ -24,17 +24,43 @@ permissions:
 
 jobs:
   # From Flows finishing: a Flows backup that found the night already done skipped its work but still ends as a
-  # success. Its job "flows" is then skipped, and so is this run. If the check itself fails, the run goes ahead.
+  # success. Its job "flows" is then skipped, and so is this run. From one of the two schedules (backups, often
+  # hours late): when the store already holds today's complete set (ok, fetched today), there is nothing to do.
+  # A set that isn't today's, or isn't ok (DefiLlama late), still runs, so the 04:30 retry keeps working. If a
+  # check itself fails, the run goes ahead.
   check:
-    if: github.event_name == 'workflow_run'
+    if: github.event_name == 'workflow_run' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
       actions: read
+      contents: read
     outputs:
-      skip: ${{ steps.flows.outputs.skip }}
+      skip: ${{ steps.flows.outputs.skip || steps.today.outputs.skip }}
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'schedule'
+        with:
+          ref: main
+
+      - id: today
+        if: github.event_name == 'schedule'
+        env:
+          STORE_KEY: ${{ secrets.STORE_WRITE_KEY }}
+        run: |
+          d="$RUNNER_TEMP/sd-check"
+          if scripts/store.sh site-get "$d" >/dev/null 2>&1; then
+            r=$(python3 -c "import json,datetime as t;s=json.load(open('$d/status.json'));print('yes' if s.get('ok') and s.get('fetched')==t.datetime.now(t.timezone.utc).date().isoformat() else 'no')" 2>/dev/null || echo "")
+          else r=""; fi
+          scripts/store.sh close
+          if [ "$r" = yes ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "::notice title=Backup skipped::today's site data set is already in the store"
+          else
+            echo "today's set not in the store (${r:-could not read}): running"
+          fi
+
       - id: flows
+        if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
