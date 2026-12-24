@@ -42,7 +42,7 @@ def build(universe):
             img = a.get("image_url")
             out[t["symbol"]] = {"name": NAMES.get(t["symbol"]) or t.get("name") or t["symbol"], "address": t["address"].lower(),
                                 "img": img if img and img.startswith("https://") and "missing" not in img else None,
-                                "price": f("price_usd"), "fdv": f("fdv_usd"), "mcap": f("market_cap_usd"),
+                                "price": f("price_usd"), "fdv": f("fdv_usd"), "mcap": f("market_cap_usd") or None,    # "0.0" = not published
                                 "liq": f("total_reserve_in_usd") or 0.0}
         time.sleep(2.5)
     return out
