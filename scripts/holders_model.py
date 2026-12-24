@@ -1,35 +1,55 @@
-"""Holder strength: a 0-100 read of how a token's holders behave, from its holder state (holders_state.py).
+"""Holder strength: a 0-100 read of what a token's holders did over a window (a day, a week or 30 days), from its
+holder state (holders_state.py).
 
 Holders are wallets (EOAs, EIP-7702 wallets and small wallet proxies) holding the token; pools, the Uniswap v4 pool
-manager, other contracts, the token itself and burn addresses are left out. Balances at the end of past days are
-rebuilt from the state's balance less each later day's net movement.
+manager, other contracts, the token itself, burn addresses and the addresses listed under "not_holders" in
+data/universe_rules.json (treasuries, launchpads, lockers that look like wallets) are left out. Balances at the end
+of past days are rebuilt from the state's balance less each later day's net movement.
 
-Four parts, each 0-100, on fixed scales so a score means the same thing for every token and every day:
-  Conviction (35%)   share of holder supply held 30+ days by wallets that moved none out in those 30 days.
-                     0% -> 0, 80%+ -> 100
-  Top holders (25%)  how the 50 largest holders of a week ago changed their combined balance since.
-                     -10% or worse -> 0, flat -> 50, +10% or better -> 100
-  Breadth (20%)      holders worth $10+ now vs a week ago (at today's price), averaged with how many of the wallets
-                     that became holders 8-14 days ago still hold. -10% -> 0, flat -> 50, +10% -> 100; 0% kept -> 0, 80%+ kept -> 100
-  In profit (20%)    share of holder supply whose last top-up was at or below today's price. 0% -> 0, 100% -> 100
-The same parts are worked out as of a day, a week and 30 days earlier (WINDOWS), so each token's read says what
-moved over the window picked on the page. The parts themselves keep their own spans whatever the window: the top
-holders' change is always over 7 days, conviction always over 30. A token gets a 30-day comparison only once it
-has 60 days of prices, so that its parts 30 days ago had enough history behind them.
+Three parts, each 0-100, all over the window picked, on fixed scales so a score means the same thing for every token:
+  Top holders (40%)        what the 50 largest wallets hold now against what the 50 largest held at the start of the
+                           window. Over 7 days -10% or worse -> 0, flat -> 50, +10% or better -> 100; the range is
+                           3% over a day and 25% over 30 days (TOP_RANGE).
+  Breadth (30%)            holders worth $10+ now against the start of the window, both at today's price. Over 7 days
+                           -8% -> 0, flat -> 50, +8% -> 100; 2% over a day, 20% over 30 days (HOLD_RANGE).
+  Adding vs cutting (30%)  of the wallets whose holding changed by $10+ over the window, the share that added.
+                           30% -> 0, half -> 50, 70% -> 100. With under MIN_MOVERS such wallets it is pulled toward 50.
+A token nobody touches scores 50 on every part: the score reads what holders do, so supply that only sits there is
+neutral. (Until Dec 2026 the score was a level, 35% of it the share of supply untouched for 30+ days. That could not
+tell conviction from wallets nobody uses, was the same in every window, and kept a token with parked supply on top.)
 
-Where holders stand (facts, not part of the score): each holder's entry is the price on the day of their last
-top-up. `stand` splits holder supply into down 50%+, down less than 50%, up less than 2x, and up 2x or more against
-that entry; `avg_pl` is today's price against the supply-weighted average entry.
+Facts shown beside the score, not part of it (`standing`): the share of holder supply at rest for 30+ days, the top
+10 wallets' share, and where holders stand: each holder's entry is the price on the day of their last top-up.
+`stand` splits holder supply into down 50%+, down less than 50%, up less than 2x, and up 2x or more against that
+entry; `avg_pl` is today's price against the supply-weighted average entry.
 """
-import datetime as dt, gzip, json
+import datetime as dt, gzip, heapq, json, os
 
 WALLET_KINDS = {"eoa", "7702", "c62", "c46"}
 BURN = {"0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead"}
-WEIGHTS = {"conviction": 0.35, "top": 0.25, "breadth": 0.20, "profit": 0.20}
-LABELS = {"conviction": "Conviction", "top": "Top holders", "breadth": "Breadth", "profit": "In profit"}
+WEIGHTS = {"top": 0.40, "breadth": 0.30, "lean": 0.30}
+LABELS = {"top": "Top holders", "breadth": "Breadth", "lean": "Adding vs cutting"}
 WINDOWS = (("1d", 1), ("7d", 7), ("30d", 30))
 AGO = {"1d": "a day ago", "7d": "a week ago", "30d": "30 days ago"}
 SPAN = {"1d": "on the day", "7d": "this week", "30d": "in 30 days"}
+TOP_RANGE = {"1d": 3.0, "7d": 10.0, "30d": 25.0}     # +/- % change in the 50 largest wallets' holdings that scores 100 / 0
+HOLD_RANGE = {"1d": 2.0, "7d": 8.0, "30d": 20.0}     # +/- % change in holders worth $10+ that scores 100 / 0
+LEAN_LO, LEAN_HI = 30.0, 70.0                        # share of changed wallets that added: 0 and 100
+MIN_MOVERS = 40                                      # fewer wallets changing than this: the part is pulled toward 50
+MOVE_USD = 10.0                                      # a holder is worth this much; a change counts from this much
+
+
+def _not_holders():
+    """Addresses the rules file says are not holders (lower case), whatever their code looks like."""
+    try:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "universe_rules.json")
+        with open(p) as f:
+            return {str(a).strip().lower() for a in (json.load(f).get("not_holders") or [])}
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+NOT_HOLDERS = _not_holders()
 
 
 def lin(x, lo, hi):
@@ -62,35 +82,61 @@ def price_on(closes, d):
     return closes[max(prev)] if prev else (closes[min(closes)] if closes else None)
 
 
-def parts(st, d, price):
+def holder_test(st):
+    """The test for 'this address is a holder' of the state's token."""
+    kinds, pools, tok = st["kinds"], st.get("pools_set") or set(st["pools"]), st["token"]
+    return lambda a: (a not in BURN and a != tok and a not in pools and a not in NOT_HOLDERS
+                      and kinds.get(a, "eoa") in WALLET_KINDS)
+
+
+def window(st, d, wid, n, price):
+    """What holders did from the end of day d-n to the end of day d: the score, its three parts and the figures
+    behind them. None if nobody held at the start."""
     dec = 10 ** st["decimals"]
-    kinds, pools = st["kinds"], st["pools_set"]
-    holder = lambda a: a not in BURN and a != st["token"] and a not in pools and kinds.get(a, "eoa") in WALLET_KINDS
-    now = {a: b for a, b in balances_at(st, d).items() if holder(a)}
+    ok = holder_test(st)
+    now = {a: b for a, b in balances_at(st, d).items() if ok(a)}
+    was = {a: b for a, b in balances_at(st, shift(d, -n)).items() if ok(a)}
+    ten = MOVE_USD / price * dec
+    top50 = lambda m: sum(heapq.nlargest(50, m.values()))
+    t0 = top50(was)
+    h_now = sum(1 for b in now.values() if b >= ten)
+    h_was = sum(1 for b in was.values() if b >= ten)
+    if not t0 or not h_was:
+        return None
+    top_chg = (top50(now) / t0 - 1) * 100
+    growth = (h_now / h_was - 1) * 100
+    added = cut = 0
+    for a in now.keys() | was.keys():
+        diff = now.get(a, 0) - was.get(a, 0)
+        if diff >= ten:
+            added += 1
+        elif -diff >= ten:
+            cut += 1
+    movers = added + cut
+    share = added / movers * 100 if movers else None
+    lean = 50 + (lin(share, LEAN_LO, LEAN_HI) - 50) * min(1.0, movers / MIN_MOVERS) if movers else 50.0
+    sc = {"top": lin(top_chg, -TOP_RANGE[wid], TOP_RANGE[wid]), "breadth": lin(growth, -HOLD_RANGE[wid], HOLD_RANGE[wid]),
+          "lean": lean}
+    return {"score": round(sum(sc[k] * w for k, w in WEIGHTS.items()), 1), "parts": {k: round(v, 1) for k, v in sc.items()},
+            "facts": {"top_chg": round(top_chg, 1), "holders": h_now, "holders_chg": round(growth, 1), "added": added,
+                      "cut": cut, "share": round(share, 1) if share is not None else None}}
+
+
+def standing(st, d, price):
+    """Facts about the holders as of day d that are shown beside the score and are not part of it."""
+    ok = holder_test(st)
+    now = {a: b for a, b in balances_at(st, d).items() if ok(a)}
     supply = sum(now.values()) or 1
     d30 = shift(d, -30)
     then = balances_at(st, d30)
-    conv = 0
+    rest = 0
     for a, b in now.items():
         b30 = then.get(a, 0)
         if b30 <= 0:
             continue
         if any(d30 < k <= d and v < 0 for k, v in st["addrs"][a][4].items()):
             continue
-        conv += min(b, b30)
-    conviction = conv / supply * 100
-    week = {a: b for a, b in balances_at(st, shift(d, -7)).items() if holder(a)}
-    top = sorted(week.items(), key=lambda kv: -kv[1])[:50]
-    t0 = sum(b for _, b in top) or 1
-    top_chg = (sum(now.get(a, 0) for a, _ in top) / t0 - 1) * 100
-    ten = 10 / price * dec if price else float("inf")
-    h_now = sum(1 for b in now.values() if b >= ten)
-    h_week = sum(1 for b in week.values() if b >= ten) or 1
-    growth = (h_now / h_week - 1) * 100
-    b14 = {a for a, b in balances_at(st, shift(d, -14)).items() if b >= ten}
-    b8 = {a for a, b in balances_at(st, shift(d, -8)).items() if b >= ten and holder(a)}
-    newbies = b8 - b14
-    kept = sum(1 for a in newbies if now.get(a, 0) >= ten) / len(newbies) * 100 if newbies else None
+        rest += min(b, b30)
     prof = 0
     stand, known, cost = [0, 0, 0, 0], 0, 0.0
     for a, b in now.items():
@@ -104,18 +150,13 @@ def parts(st, d, price):
             r = price / p
             stand[0 if r < 0.5 else 1 if r < 1 else 2 if r < 2 else 3] += b
             known += b; cost += b * p
-    in_profit = prof / supply * 100
     avg_pl = (price / (cost / known) - 1) * 100 if known and cost else None
-    top10 = sum(sorted(now.values(), reverse=True)[:10]) / supply * 100
-    sc = {"conviction": lin(conviction, 0, 80), "top": lin(top_chg, -10, 10),
-          "breadth": (lin(growth, -10, 10) + (lin(kept, 0, 80) if kept is not None else 50)) / 2,
-          "profit": lin(in_profit, 0, 100)}
-    return {"score": round(sum(sc[k] * w for k, w in WEIGHTS.items()), 1), "parts": {k: round(v, 1) for k, v in sc.items()},
-            "facts": {"conviction": round(conviction, 1), "top_chg": round(top_chg, 1), "holders": h_now,
-                      "holders_chg": round(growth, 1), "kept": round(kept, 1) if kept is not None else None,
-                      "new": len(newbies), "in_profit": round(in_profit, 1), "top10": round(top10, 1),
-                      "stand": [round(x / known * 100, 1) for x in stand] if known else None,
-                      "avg_pl": round(avg_pl, 1) if avg_pl is not None else None}}
+    ten = MOVE_USD / price * 10 ** st["decimals"]
+    return {"rest": round(rest / supply * 100, 1), "in_profit": round(prof / supply * 100, 1),
+            "top10": round(sum(heapq.nlargest(10, now.values())) / supply * 100, 1),
+            "holders": sum(1 for b in now.values() if b >= ten),
+            "stand": [round(x / known * 100, 1) for x in stand] if known else None,
+            "avg_pl": round(avg_pl, 1) if avg_pl is not None else None}
 
 
 def priced(st):
@@ -125,101 +166,39 @@ def priced(st):
 
 
 def token(st):
+    """A token's read: a score for each window it has traded through (`w`), the facts beside it and the price move."""
     st["pools_set"] = set(st["pools"])
     d = st["asof"]
     if not priced(st):
         return None
-    p_now, p_wk = price_on(st["closes"], d), price_on(st["closes"], shift(d, -7))
+    p_now = price_on(st["closes"], d)
     if not p_now:
         return None
-    week = parts(st, shift(d, -7), p_wk)
-    first = min(k for k in st["closes"])
-    then, chg = {}, {}
+    first = min(st["closes"])
+    w, chg = {}, {}
     for wid, n in WINDOWS:
         dn = shift(d, -n)
-        pn = price_on(st["closes"], dn)
-        chg[wid] = round((p_now / pn - 1) * 100, 1) if pn else None
-        if wid == "7d":
-            then[wid] = week
-        elif n < 30 or first <= shift(dn, -30):
-            then[wid] = parts(st, dn, pn)
-        else:
-            then[wid] = None; chg[wid] = None
-    return {"symbol": st["symbol"], "token": st["token"], "category": st["category"], "price": p_now,
-            "price_chg_7d": round((p_now / p_wk - 1) * 100, 1) if p_wk else None, "asof": d,
-            "now": parts(st, d, p_now), "week_ago": week, "then": then, "price_chg": chg, "transfers": st.get("transfers")}
-
-
-def _top(x, noun=False):
-    """The 50 largest holders' 7-day change, in words: 'cut 7.2%' or, as a noun, 'a 7.2% cut'."""
-    if abs(x) < 0.05:
-        return "flat" if noun else "were flat"
-    return f"a {abs(x):.1f}% {'add' if x > 0 else 'cut'}" if noun else f"{'added' if x > 0 else 'cut'} {abs(x):.1f}%"
-
-
-def _count(x, noun=False):
-    """Holders worth $10+ against a week earlier, in words: 'grew 3.1%' or, as a noun, 'a 3.1% rise'."""
-    if abs(x) < 0.05:
-        return "flat" if noun else "were flat"
-    return f"a {abs(x):.1f}% {'rise' if x > 0 else 'fall'}" if noun else f"{'grew' if x > 0 else 'shrank'} {abs(x):.1f}%"
+        pn = price_on(st["closes"], dn) if first <= dn else None       # no window from before the token traded
+        w[wid] = window(st, d, wid, n, p_now) if pn else None
+        chg[wid] = round((p_now / pn - 1) * 100, 1) if pn and w[wid] else None
+    if not any(w.values()):
+        return None
+    return {"symbol": st["symbol"], "token": st["token"], "category": st["category"], "price": p_now, "asof": d,
+            "w": w, "facts": standing(st, d, p_now), "price_chg": chg, "transfers": st.get("transfers")}
 
 
 def what_moved(t, wid="7d"):
-    """One sentence on the part that moved the score most over the window."""
-    a, b = t["now"], t["then"][wid]
-    if b is None:
+    """One sentence on the part that pushed the window's score furthest from 50."""
+    x = t["w"][wid]
+    if x is None:
         return ""
-    dd = {k: (a["parts"][k] - b["parts"][k]) * WEIGHTS[k] for k in WEIGHTS}
-    total = a["score"] - b["score"]
-    same = [x for x in dd if dd[x] * total > 0]          # explain the move with a part that pushed the same way
-    k = max(same or dd, key=lambda x: abs(dd[x]))
-    f, g = a["facts"], b["facts"]
-    if abs(dd[k]) < 1:
+    pull = {k: (x["parts"][k] - 50) * WEIGHTS[k] for k in WEIGHTS}
+    k = max(pull, key=lambda q: abs(pull[q]))
+    f = x["facts"]
+    if abs(pull[k]) < 2:
         return f"Little changed {SPAN[wid]}."
-    if wid != "7d":                       # the week's wording below compares two weeks; other windows compare two readings
-        if k == "conviction":
-            return (f"Conviction {'rose' if dd[k] > 0 else 'fell'}: {f['conviction']:.0f}% of holder supply has sat untouched "
-                    f"for 30+ days, from {g['conviction']:.0f}% {AGO[wid]}.")
-        if k == "top":
-            return f"The 50 largest holders {_top(f['top_chg'])} over the last 7 days, from {_top(g['top_chg'], True)} {AGO[wid]}."
-        if k == "breadth":
-            return f"Holders worth $10+ {_count(f['holders_chg'])} over the last 7 days, from {_count(g['holders_chg'], True)} {AGO[wid]}."
-        return f"{f['in_profit']:.0f}% of holder supply is in profit, {'up' if f['in_profit'] >= g['in_profit'] else 'down'} from {g['in_profit']:.0f}% {AGO[wid]}."
-    if k == "conviction":
-        return (f"Conviction {'rose' if dd[k] > 0 else 'fell'}: {f['conviction']:.0f}% of holder supply has sat untouched "
-                f"for 30+ days, from {g['conviction']:.0f}% a week ago.")
     if k == "top":
-        x, y = f["top_chg"], g["top_chg"]
-        if x < -0.05 and y < -0.05:
-            return f"The 50 largest holders cut {abs(x):.1f}% this week, {'less' if x > y else 'more'} than the {abs(y):.1f}% the week before."
-        if x >= 0.05 and y >= 0.05:
-            return f"The 50 largest holders added {x:.1f}% this week, {'more' if x > y else 'less'} than the {y:.1f}% the week before."
-        if abs(y) < 0.05:
-            return f"The 50 largest holders {'added' if x >= 0 else 'cut'} {abs(x):.1f}% this week, after a flat week before."
-        if abs(x) < 0.05:
-            return f"The 50 largest holders held flat this week, after {'adding' if y >= 0 else 'cutting'} {abs(y):.1f}% the week before."
-        return f"The 50 largest holders {'added' if x >= 0 else 'cut'} {abs(x):.1f}% this week, after {'adding' if y >= 0 else 'cutting'} {abs(y):.1f}% the week before."
+        return f"The 50 largest wallets hold {abs(f['top_chg']):.1f}% {'more' if f['top_chg'] > 0 else 'less'} than {AGO[wid]}."
     if k == "breadth":
-        s = f"Holders worth $10+ {'grew' if f['holders_chg'] >= 0 else 'shrank'} {abs(f['holders_chg']):.1f}% to {f['holders']:,}"
-        return s + (f", and {f['kept']:.0f}% of last week's new holders are still in." if f["kept"] is not None else ".")
-    return f"{f['in_profit']:.0f}% of holder supply is in profit, {'up' if f['in_profit'] >= g['in_profit'] else 'down'} from {g['in_profit']:.0f}% a week ago."
-
-
-def why(t, wid="7d"):
-    """A short clause on the part that pushed the window's move: 'as its 50 largest holders cut 11.5%'."""
-    a, b = t["now"], t["then"][wid]
-    dd = {k: (a["parts"][k] - b["parts"][k]) * WEIGHTS[k] for k in WEIGHTS}
-    total = a["score"] - b["score"]
-    k = max([x for x in dd if dd[x] * total > 0] or dd, key=lambda x: abs(dd[x]))
-    f, g = a["facts"], b["facts"]
-    if k == "conviction":
-        return f"as untouched supply {'rose' if f['conviction'] >= g['conviction'] else 'fell'} to {f['conviction']:.0f}%"
-    if k == "top" and wid != "7d":
-        return f"as its 50 largest holders went from {_top(g['top_chg'], True)} to {_top(f['top_chg'], True)}"
-    if k == "breadth" and wid != "7d":
-        return f"as holders worth $10+ went from {_count(g['holders_chg'], True)} to {_count(f['holders_chg'], True)}"
-    if k == "top":
-        return f"as its 50 largest holders {'added' if f['top_chg'] >= 0 else 'cut'} {abs(f['top_chg']):.1f}%"
-    if k == "breadth":
-        return f"as holders worth $10+ {'grew' if f['holders_chg'] >= 0 else 'shrank'} {abs(f['holders_chg']):.1f}%"
-    return f"as supply in profit {'rose' if f['in_profit'] >= g['in_profit'] else 'fell'} to {f['in_profit']:.0f}%"
+        return f"Holders worth $10+ {'grew' if f['holders_chg'] > 0 else 'shrank'} {abs(f['holders_chg']):.1f}% {SPAN[wid]}, to {f['holders']:,}."
+    return f"{f['added']:,} wallets added {SPAN[wid]} and {f['cut']:,} cut."

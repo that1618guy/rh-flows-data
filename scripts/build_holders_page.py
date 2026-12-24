@@ -1,11 +1,13 @@
 """The Holders page: how firmly each Robinhood Chain token is held, and where its holders stand.
 
-  holder strength   0 to 100 from four parts on fixed scales (holders_model.py), with what moved it over the
-                    window picked at the top: 1D, 7D, or 30D once most tokens have 60 days of prices
-  where they stand  holder supply split by how far each holder is from their entry, and the average holder's result
+  holder strength   0 to 100 from three parts on fixed scales (holders_model.py): what holders did over the window
+                    picked at the top, 1D, 7D or 30D. Each window has its own score, so the order changes with it
+  where they stand  holder supply split by how far each holder is from their entry, the average holder's result
+                    and the share of supply at rest. Facts, not part of the score
 
 Crypto tokens with $50K+ of pool liquidity and 30+ days of daily prices. Built from the holder states the daily job
 rolls forward; the only chain read is one batched lookup for big holders the state hasn't classified yet.
+Addresses under "not_holders" in data/universe_rules.json are never counted as holders.
 
 Usage: build_holders_page.py <cache_dir> <out.html>     cache_dir holds holders/<SYM>.state.json.gz and
        tokens_meta.json. Also appends the day's scores to holders/history.json.
@@ -18,18 +20,25 @@ import site_shell as SH
 import rh
 from site_shell import fm, pct, dshort
 
-STEADY = 0.6            # share of tokens that must move the same way for the headline to say so
+STEADY = 0.6            # share of tokens that must lean the same way for the headline to say so
+HI, LO = 55, 45         # a score at or past these leans to adding, or to cutting
 OVER = {"1d": "on the day", "7d": "this week", "30d": "over 30 days"}
 STAND = ["Down 50% or more", "Down less than 50%", "Up less than 2×", "Up 2× or more"]
+KIND_CAP = 1000         # addresses looked up for one token in one night (50 to a call)
 
 
 def fill_kinds(st):
-    """Look up wallet kinds for big past holders the scan didn't classify (it only checked today's $1+ holders)."""
-    want = set()
-    for back in (8, 15, 31, 38):
+    """Look up wallet kinds for big holders the state hasn't classified: the 300 largest today and at every day the
+    score and the Smart Filter read from. The scan only checked the holders of the day it ran, and an address
+    nobody has checked counts as a wallet, so a pool, locker or treasury that turned up since has to be caught here.
+    At most KIND_CAP a night for one token; the rest wait for the next night."""
+    todo, seen = [], set(st["kinds"])
+    for back in (0, 1, 7, 30, 8, 15, 31, 38):          # the days the score reads first, in case the night's cap bites
         bals = HM.balances_at(st, HM.shift(st["asof"], -back))
-        want |= {a for a, _ in sorted(bals.items(), key=lambda kv: -kv[1])[:300]}
-    todo = [a for a in want if a not in st["kinds"]]
+        for a, _ in sorted(bals.items(), key=lambda kv: -kv[1])[:300]:
+            if a not in seen:
+                seen.add(a); todo.append(a)
+    todo = todo[:KIND_CAP]
     if todo:
         res = rh.batch("eth_getCode", [[a, "latest"] for a in todo], size=50)
         for a, c in zip(todo, res):
@@ -67,41 +76,34 @@ def model(cache_dir):
     asof = max(t["asof"] for t in toks)
     left["stale"] = sorted(t["symbol"] for t in toks if t["asof"] != asof)
     toks = [t for t in toks if t["asof"] == asof]
-    # a window is offered when most tokens can be compared over it (30 days needs 60 days of prices)
-    wins = [w for w, _ in HM.WINDOWS if sum(1 for t in toks if t["then"][w]) >= 0.8 * len(toks)]
+    # a window is offered when most tokens have traded through it
+    wins = [w for w, _ in HM.WINDOWS if sum(1 for t in toks if t["w"][w]) >= 0.8 * len(toks)]
     return {"asof": asof, "tokens": toks, "left": left, "meta": meta, "wins": wins}
 
 
 def read(m, wid="7d"):
-    T = sorted(m["tokens"], key=lambda t: -t["now"]["score"])
+    T = sorted((t for t in m["tokens"] if t["w"][wid]), key=lambda t: -t["w"][wid]["score"])
     N = len(T)
-    C = [t for t in T if t["then"][wid]]                   # the tokens that can be compared over this window
-    M = len(C)
-    d = lambda t: t["now"]["score"] - t["then"][wid]["score"]
-    up = sum(1 for t in C if d(t) > 0.5); dn = sum(1 for t in C if d(t) < -0.5)
-    h = ("Holders are getting weaker." if dn >= STEADY * M else "Holders are getting stronger." if up >= STEADY * M
-         else "Holders are holding steady.")
+    sc = lambda t: t["w"][wid]["score"]
+    up = sum(1 for t in T if sc(t) >= HI); dn = sum(1 for t in T if sc(t) <= LO)
+    h = (f"Holders are adding {OVER[wid]}." if up >= STEADY * N else f"Holders are cutting {OVER[wid]}." if dn >= STEADY * N
+         else f"Holders are holding steady {OVER[wid]}.")
     top, low = T[0], T[-1]
-    p = (f"<b>{top['symbol']}</b> has the firmest holders of the {N} tokens we score ({top['now']['score']:.0f} out of 100), "
-         f"{low['symbol']} the weakest ({low['now']['score']:.0f}).")
-    mover = max(C, key=lambda t: abs(d(t)))
-    if abs(d(mover)) >= 0.5:
-        p += (f" Scores {'fell' if dn >= up else 'rose'} for {max(dn, up)} of {M} {OVER[wid]}; {mover['symbol']} moved most "
-              f"({'+' if d(mover) > 0 else SH.MINUS}{abs(d(mover)):.0f}) {HM.why(mover, wid)}.")
-    under = sum(1 for t in T if (t["now"]["facts"].get("avg_pl") or 0) < 0)
+    p = (f"<b>{top['symbol']}</b> has the firmest holders of the {N} tokens we score ({sc(top):.0f} out of 100), "
+         f"{low['symbol']} the weakest ({sc(low):.0f}).")
+    p += f" {sum(1 for t in T if sc(t) > 50)} of {N} score above 50, the line between holders adding and holders cutting."
+    under = sum(1 for t in T if (t["facts"].get("avg_pl") or 0) < 0)
     p += f" The average holder is underwater in {under} of {N}."
     return {"h": h, "p": p}
 
 
 def view(m, href=lambda i: f"/{i}"):
-    T, W = [], m["wins"]
+    T, wins = [], m["wins"]
     for t in m["tokens"]:
-        n = t["now"]
-        T.append({"s": t["symbol"], "score": n["score"], "parts": n["parts"], "f": n["facts"],
-                  "d": {w: round(n["score"] - t["then"][w]["score"], 1) if t["then"][w] else None for w in W},
-                  "moved": {w: t["moved"][w] for w in W}, "chg": {w: t["price_chg"][w] for w in W}})
-    data = {"asof": m["asof"], "tokens": T, "wins": W, "read": {w: read(m, w) for w in W}, "labels": HM.LABELS,
-            "weights": {k: round(v * 100) for k, v in HM.WEIGHTS.items()}, "stand": STAND,
+        T.append({"s": t["symbol"], "w": {w: t["w"][w] for w in wins}, "f": t["facts"],
+                  "moved": {w: t["moved"][w] for w in wins}, "chg": {w: t["price_chg"][w] for w in wins}})
+    data = {"asof": m["asof"], "tokens": T, "wins": wins, "read": {w: read(m, w) for w in wins}, "labels": HM.LABELS,
+            "weights": {k: round(v * 100) for k, v in HM.WEIGHTS.items()}, "keys": list(HM.WEIGHTS), "stand": STAND,
             "names": {s: x["name"] for s, x in m["meta"].items()}, "addr": {s: x["address"] for s, x in m["meta"].items()},
             "gt": "https://www.geckoterminal.com/robinhood/tokens/", "links": {"flows": href("flows"), "smart": href("smart-money")}}
     lo = m["left"]
@@ -111,12 +113,13 @@ def view(m, href=lambda i: f"/{i}"):
                        f"can't be rebuilt from transfers: {', '.join(lo['unbuildable'])}" if lo["unbuildable"] else "",
                        f"waiting on a day of data: {', '.join(lo['stale'])}" if lo["stale"] else "") if x]
     left = f" Left out today ({'; '.join(out)})." if out else ""
+    W, R, B = data["weights"], HM.TOP_RANGE, HM.HOLD_RANGE
     body = f"""
 <section class="pg-head">
 <p class="eyebrow">Holders · through {dshort(m['asof'])} <span class="nb">· updated daily</span></p>
 <h1 id="h-h"></h1>
 <p class="lede" id="h-p"></p>
-<div class="ctl pg-ctl"><div class="seg" id="h-win" role="group" aria-label="Change over"></div></div>
+<div class="ctl pg-ctl"><div class="seg" id="h-win" role="group" aria-label="Window"></div></div>
 </section>
 
 <section class="sec">
@@ -128,12 +131,12 @@ def view(m, href=lambda i: f"/{i}"):
 </section>
 
 <details class="how"><summary>How this is measured</summary><dl>
-<dt>1D, 7D, 30D</dt><dd>The window sets what today's score is compared with: a day, a week or 30 days ago. The score itself is the same in all three, and its parts keep their own spans (top holders over 7 days, conviction over 30). A token gets a 30-day comparison once it has 60 days of prices.</dd>
-<dt>Who is a holder</dt><dd>Wallets only. Pools, other contracts and burn addresses are left out. Balances are rebuilt from every transfer since the token's first pool and match its total supply.</dd>
-<dt>Conviction (35%)</dt><dd>Share of holder supply held 30+ days by wallets that moved none out in that time. 0% scores 0, 80% scores 100.</dd>
-<dt>Top holders (25%)</dt><dd>How the 50 largest holders of a week ago changed their combined balance. −10% scores 0, flat scores 50, +10% scores 100.</dd>
-<dt>Breadth (20%)</dt><dd>Holders worth $10+ against a week ago, averaged with the share of last week's new holders who are still in.</dd>
-<dt>In profit (20%)</dt><dd>Share of holder supply whose last top-up was at or below today's price.</dd>
+<dt>1D, 7D, 30D</dt><dd>The window is the stretch the score reads: what holders did over the last day, week or 30 days. Each window has its own score, so the order changes with it. A token nobody touches scores 50.</dd>
+<dt>Who is a holder</dt><dd>Wallets only. Pools, other contracts, burn addresses and known treasury or launchpad wallets are left out. Balances are rebuilt from every transfer since the token's first pool and match its total supply.</dd>
+<dt>Top holders ({W['top']}%)</dt><dd>What the 50 largest wallets hold now against what the 50 largest held at the start of the window. Over 7 days, −{R['7d']:.0f}% scores 0, flat scores 50, +{R['7d']:.0f}% scores 100. The range is {R['1d']:.0f}% over a day and {R['30d']:.0f}% over 30 days.</dd>
+<dt>Breadth ({W['breadth']}%)</dt><dd>Holders worth $10+ now against the start of the window, at today's price. Over 7 days, −{B['7d']:.0f}% scores 0, flat scores 50, +{B['7d']:.0f}% scores 100. The range is {B['1d']:.0f}% over a day and {B['30d']:.0f}% over 30 days.</dd>
+<dt>Adding vs cutting ({W['lean']}%)</dt><dd>Of the wallets whose holding changed by $10 or more over the window, the share that added. {HM.LEAN_LO:.0f}% scores 0, half scores 50, {HM.LEAN_HI:.0f}% scores 100. With fewer than {HM.MIN_MOVERS} such wallets the part is pulled toward 50.</dd>
+<dt>Supply at rest</dt><dd>Share of holder supply in wallets that moved nothing out for 30+ days. It can mean conviction or wallets nobody uses, so it is shown and not scored.</dd>
 <dt>Where holders stand</dt><dd>Each holder's entry is the price on the day they last added. Supply is split by how far today's price is from that entry; the average holder's result is today's price against the supply-weighted average entry. Not part of the score.</dd>
 <dt>Included</dt><dd>Crypto tokens on Robinhood Chain with $50K+ of pool liquidity and 30+ days of daily prices.{left}</dd>
 </dl></details>
@@ -170,42 +173,44 @@ JS = r"""
 (function(){
  const root=document.querySelector('[data-view="holders"]');if(!root)return;
  const D=JSON.parse(document.getElementById('holders-data').textContent),$=id=>root.querySelector('#'+id);
- const {fm,signed,pct,esc,av}=SOB,narrow=window.matchMedia('(max-width:860px)'),K=['conviction','top','breadth','profit'];
+ const {fm,signed,pct,esc,av}=SOB,narrow=window.matchMedia('(max-width:860px)'),K=D.keys;
  const S={win:D.wins.includes('7d')?'7d':D.wins[0],sort:'top',open:null,all:false},TOP=10;
- const WL={'1d':'1D','7d':'7D','30d':'30D'},OV={'1d':'on the day','7d':'this week','30d':'in 30 days'},HD={'1d':'On the day','7d':'This week','30d':'In 30 days'};
- const dl=d=>d==null?'under 60 days old':Math.abs(d)<0.5?`no change ${OV[S.win]}`:`<i class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}</i>${Math.abs(d).toFixed(0)} ${OV[S.win]}`;
- function fact(k,f){
-  if(k==='conviction')return `${f.conviction.toFixed(0)}% of holder supply has sat untouched for 30+ days.`;
-  if(k==='top')return Math.abs(f.top_chg)<0.05?'The 50 largest holders were flat this week.':`The 50 largest holders ${f.top_chg>=0?'added':'cut'} ${Math.abs(f.top_chg).toFixed(1)}% this week. The top 10 hold ${f.top10.toFixed(0)}%.`;
-  if(k==='breadth')return `${f.holders.toLocaleString()} holders worth $10+, ${pct(f.holders_chg)} on the week${f.kept==null?'':`; ${f.kept.toFixed(0)}% of last week's new holders stayed`}.`;
-  return `${f.in_profit.toFixed(0)}% of holder supply was last added at or below today's price.`}
+ const WL={'1d':'1D','7d':'7D','30d':'30D'},OV={'1d':'on the day','7d':'this week','30d':'in 30 days'},ON={'1d':'on the day','7d':'on the week','30d':'in 30 days'},AGO={'1d':'a day ago','7d':'a week ago','30d':'30 days ago'};
+ const sc=t=>t.w[S.win]?t.w[S.win].score:null,n0=x=>x.toLocaleString();
+ function fact(k,x,f){
+  if(k==='top')return (Math.abs(x.top_chg)<0.05?`The 50 largest wallets hold the same as ${AGO[S.win]}.`:`The 50 largest wallets hold ${Math.abs(x.top_chg).toFixed(1)}% ${x.top_chg>0?'more':'less'} than ${AGO[S.win]}.`)+` The top 10 hold ${f.top10.toFixed(0)}%.`;
+  if(k==='breadth')return `${n0(x.holders)} holders worth $10+, ${pct(x.holders_chg)} ${ON[S.win]}.`;
+  return x.added+x.cut?`${n0(x.added)} wallets added $10 or more ${OV[S.win]}, ${n0(x.cut)} cut.`:`No wallet changed its holding by $10 or more ${OV[S.win]}.`}
  function row(t,i){
-  const on=S.open===t.s,inl=on&&narrow.matches,star=SOB.watch.get().includes(t.s)?'<span class="star">★</span>':'';
+  const on=S.open===t.s,inl=on&&narrow.matches,star=SOB.watch.get().includes(t.s)?'<span class="star">★</span>':'',v=sc(t);
   return `<li class="${on?'sel':''}"><button type="button" class="row" data-s="${t.s}" aria-pressed="${on}"><span class="n">${i}</span>${av(t.s)}
    <span><span class="tks">${star}${esc(t.s)}</span><span class="sub">${esc(D.names[t.s]||t.s)}</span></span>
-   <span class="bar nt"><i style="width:${Math.max(t.score,2).toFixed(0)}%"></i></span>
-   <span class="val">${t.score.toFixed(0)}<small class="dl">${dl(t.d[S.win])}</small></span></button>${inl?`<div class="inl">${detail(t)}</div>`:''}</li>`}
+   <span class="bar nt"><i style="width:${v==null?0:Math.max(v,2).toFixed(0)}%"></i></span>
+   <span class="val">${v==null?'—':v.toFixed(0)}<small class="dl">${v==null?'too new':'price '+pct(t.chg[S.win])}</small></span></button>${inl?`<div class="inl">${detail(t)}</div>`:''}</li>`}
  function detail(t){
-  const f=t.f,w=SOB.watch.get().includes(t.s),d=t.d[S.win];
-  const parts=K.map(k=>`<div class="pt-r"><div class="pt-t"><span>${D.labels[k]}<small>${D.weights[k]}% of the score</small></span><b>${t.parts[k].toFixed(0)}</b></div><div class="pt-b" role="img" aria-label="${t.parts[k].toFixed(0)} out of 100"><i style="width:${Math.max(t.parts[k],2)}%"></i></div><p>${fact(k,f)}</p></div>`).join('');
+  const f=t.f,x=t.w[S.win],w=SOB.watch.get().includes(t.s);
+  const head=`<div class="i-h">${av(t.s)}<span><b>${esc(t.s)}</b><small>${esc(D.names[t.s]||'')}</small></span><a href="${D.gt}${D.addr[t.s]}" target="_blank" rel="noopener">Chart ↗</a></div>`;
+  const foot=`<div class="det-f"><button type="button" class="wbtn" data-w="${t.s}">${w?'★ On your watchlist':'☆ Watch'}</button><a class="wbtn" href="${D.links.flows}">Flows</a><a class="wbtn" href="${D.links.smart}">Smart money</a></div>`;
+  if(!x)return head+`<p class="empty">Too new for a ${WL[S.win]} read.</p>`+foot;
+  const parts=K.map(k=>`<div class="pt-r"><div class="pt-t"><span>${D.labels[k]}<small>${D.weights[k]}% of the score</small></span><b>${x.parts[k].toFixed(0)}</b></div><div class="pt-b" role="img" aria-label="${x.parts[k].toFixed(0)} out of 100"><i style="width:${Math.max(x.parts[k],2)}%"></i></div><p>${fact(k,x.facts,f)}</p></div>`).join('');
   const st=f.stand?`<p class="i-t">Where holders stand against their entry</p><div class="st" role="img" aria-label="Holder supply by distance from entry">${f.stand.map((x,i)=>x>0?`<i class="s${i}" style="flex:${x}" title="${D.stand[i]}: ${x.toFixed(0)}%"></i>`:'').join('')}</div>
    <div class="sk">${f.stand.map((x,i)=>`<span><i class="s${i}"></i>${D.stand[i]}<b>${x.toFixed(0)}%</b></span>`).join('')}</div>
    ${f.avg_pl==null?'':`<p class="i-s">The average holder is ${f.avg_pl>=0?'up':'down'} ${Math.abs(f.avg_pl).toFixed(0)}% on entry.</p>`}`:'';
-  return `<div class="i-h">${av(t.s)}<span><b>${esc(t.s)}</b><small>${esc(D.names[t.s]||'')}</small></span><a href="${D.gt}${D.addr[t.s]}" target="_blank" rel="noopener">Chart ↗</a></div>
-   <div class="i-k"><div><span>Holder strength</span><b>${t.score.toFixed(0)}</b></div><div><span>${HD[S.win]}</span><b>${d==null?'—':Math.abs(d)<0.5?'0':(d>0?'+':'−')+Math.abs(d).toFixed(0)}</b></div><div><span>Price, ${WL[S.win]}</span><b>${pct(t.chg[S.win])}</b></div></div>
-   ${SOB.ascii(t.score)}
+  return head+`<div class="i-k"><div><span>Holder strength</span><b>${x.score.toFixed(0)}</b></div><div><span>Holders</span><b>${n0(x.facts.holders)}</b></div><div><span>Price, ${WL[S.win]}</span><b>${pct(t.chg[S.win])}</b></div></div>
+   ${SOB.ascii(x.score)}
    ${t.moved[S.win]?`<p class="i-s">${esc(t.moved[S.win])}</p>`:''}
    <div class="pt">${parts}</div>${st}
-   <div class="det-f"><button type="button" class="wbtn" data-w="${t.s}">${w?'★ On your watchlist':'☆ Watch'}</button><a class="wbtn" href="${D.links.flows}">Flows</a><a class="wbtn" href="${D.links.smart}">Smart money</a></div>`}
+   <p class="i-s">${f.rest.toFixed(0)}% of holder supply has moved nothing out in 30+ days. Not part of the score.</p>`+foot}
  function render(){
   const R=D.read[S.win];$('h-h').textContent=R.h;$('h-p').innerHTML=R.p;
-  SOB.seg($('h-win'),D.wins.map(w=>[w,WL[w]]),S.win,v=>{S.win=v;S.all=false;render()});
-  SOB.seg($('h-sort'),[['top','Firmest'],['low','Weakest'],['move','Moved most']],S.sort,v=>{S.sort=v;S.all=false;S.open=null;render()});
-  const items=[...D.tokens].sort((a,b)=>S.sort==='top'?b.score-a.score:S.sort==='low'?a.score-b.score:Math.abs(b.d[S.win]||0)-Math.abs(a.d[S.win]||0));
+  SOB.seg($('h-win'),D.wins.map(w=>[w,WL[w]]),S.win,v=>{S.win=v;S.all=false;S.open=null;render()});
+  SOB.seg($('h-sort'),[['top','Firmest'],['low','Weakest']],S.sort,v=>{S.sort=v;S.all=false;S.open=null;render()});
+  const has=D.tokens.filter(t=>sc(t)!=null).sort((a,b)=>S.sort==='top'?sc(b)-sc(a):sc(a)-sc(b));
+  const items=has.concat(D.tokens.filter(t=>sc(t)==null));
   if(!items.find(t=>t.s===S.open))S.open=items.length&&!narrow.matches?items[0].s:null;
   const shown=S.all?items:items.slice(0,TOP);
   $('h-rows').innerHTML=shown.map((t,i)=>row(t,i+1)).join('')+(items.length>TOP?`<li style="border:0"><button type="button" class="all" data-all="1">${S.all?'Show top '+TOP:'Show all '+items.length}</button></li>`:'');
-  const t=D.tokens.find(t=>t.s===S.open);$('h-insp').innerHTML=t?detail(t):'<p class="empty">Pick a token to see its four parts.</p>';
+  const t=D.tokens.find(t=>t.s===S.open);$('h-insp').innerHTML=t?detail(t):'<p class="empty">Pick a token to see its three parts.</p>';
   SOB.fit(root);
  }
  root.addEventListener('click',e=>{
@@ -231,15 +236,16 @@ def main():
     m = model(sys.argv[1])
     hp = os.path.join(sys.argv[1], "holders", "history.json")        # a daily score history, for trend lines later
     hist = json.load(open(hp)) if os.path.exists(hp) else {}
-    hist[m["asof"]] = {t["symbol"]: t["now"]["score"] for t in m["tokens"]}
+    hist[m["asof"]] = {t["symbol"]: t["w"]["7d"]["score"] for t in m["tokens"] if t["w"]["7d"]}   # the 7-day score
     json.dump(hist, open(hp, "w"), separators=(",", ":"))
     page = SH.page(view(m), f"Data through {dshort(m['asof'])}", m["meta"])
     tmp = sys.argv[2] + ".tmp"
     open(tmp, "w", encoding="utf-8").write(page); os.replace(tmp, sys.argv[2])
     r = read(m)
     print("holders:", r["h"], f"{len(m['tokens'])} tokens through {m['asof']}; windows {', '.join(m['wins'])}")
-    for t in sorted(m["tokens"], key=lambda t: -t["now"]["score"]):
-        print(f"  {t['symbol']:9s} {t['now']['score']:5.1f} (wk {t['week_ago']['score']:5.1f}) | {t['moved']['7d']}")
+    sc = lambda t, w: f"{t['w'][w]['score']:5.1f}" if t["w"][w] else "    -"
+    for t in sorted(m["tokens"], key=lambda t: -(t["w"]["7d"] or {"score": -1})["score"]):
+        print(f"  {t['symbol']:9s} 1D {sc(t, '1d')}  7D {sc(t, '7d')}  30D {sc(t, '30d')} | {t['moved']['7d']}")
 
 
 if __name__ == "__main__":

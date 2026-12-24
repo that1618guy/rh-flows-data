@@ -55,17 +55,26 @@ def more(cut):
 
 def list_notes(path, state, asof):
     """({day: "New on the list: A. Dropped: B (why)."}, {day: its newest change}, the newest change so far) for the
-    changes to the token list not posted yet. Changes are numbered as they happen, so one made by a later run of
-    the same night is still posted. A token read in at the end of a run is dated the next day, the first day the
-    pages show it, and is posted then. BACKLOG nights back at most, and only the latest night the first time."""
+    changes to the token list not posted yet. A change is known by its day and its number, [day, n], and what has
+    been posted is everything up to the newest of those: days first, so a token read in at the end of a run, which
+    is dated the next day (the first day the pages show it), is still posted then even when a change with a higher
+    number (a hand block by a later run of the same night) was posted before it. BACKLOG nights back at most, and
+    only the latest night the first time."""
     try:
         events = [e for e in json.load(open(path))["events"] if e.get("d") and e.get("n")] if path else []
     except (OSError, ValueError, KeyError, TypeError):
-        return {}, {}, 0
-    top = max((e["n"] for e in events if e["d"] <= asof), default=0)    # one dated tomorrow is still to come
+        return {}, {}, None
+    at = lambda e: [e["d"], e["n"]]
+    top = max((at(e) for e in events if e["d"] <= asof), default=None)    # one dated tomorrow is still to come
+    if "list_at" in state:
+        new = lambda e: at(e) > state["list_at"]
+    elif "list" in state:                               # a record from before days were kept: by number alone
+        new = lambda e: e["n"] > state["list"]
+    else:
+        new = lambda e: e["d"] == asof
     by = {}
     for e in events:
-        if e["d"] <= asof and (e["n"] > state["list"] if "list" in state else e["d"] == asof):
+        if e["d"] <= asof and new(e):
             by.setdefault(e["d"], []).append(e)
     out, last = {}, {}
     for d in sorted(by)[-BACKLOG:]:
@@ -77,7 +86,7 @@ def list_notes(path, state, asof):
             why = lambda e: f" ({e['why']})" if e.get("why") and e["why"] != "blocked" else ""
             said.append("Dropped: " + ", ".join(e["s"] + why(e) for e in drop) + ".")
         if said:
-            out[d] = " ".join(said); last[d] = max(e["n"] for e in by[d])
+            out[d] = " ".join(said); last[d] = max(at(e) for e in by[d])
     return out, last, top
 
 
@@ -129,6 +138,12 @@ def pending(log, state):
     return [(d, by[d]) for d in sorted(by) if d > state["through"]][-BACKLOG:]
 
 
+def mark_list(state, at):
+    """Record that the list's changes are posted up to [day, n]. "list", the number alone, is kept for older code."""
+    state["list_at"] = max(at, state.get("list_at") or at)
+    state["list"] = max(at[1], state.get("list", 0))
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -160,10 +175,10 @@ def main():
             break
         state["through"] = max(d, state.get("through", "")); sent += 1
         if d in notes:
-            state["list"] = max(note_n[d], state.get("list", 0))
+            mark_list(state, note_n[d])
     else:
-        if lpath:
-            state["list"] = max(top_n, state.get("list", 0))        # no list change left to post
+        if lpath and top_n:
+            mark_list(state, top_n)                         # no list change left to post
     if not todo and state.get("through", "") < log["asof"]:
         state["through"] = log["asof"]                     # a day with nothing to post is done too
     tmp = sp + ".tmp"

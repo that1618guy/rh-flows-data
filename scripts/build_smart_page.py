@@ -41,7 +41,8 @@ def model(cache_dir):
         if m:
             wins[wid] = m
     one = wins["1d"]
-    return {"asof": one["asof"], "wins": wins, "criteria": one["criteria"], "meta": meta, "passed": sorted(passed)}
+    thin = sorted(s for s, x in meta.items() if x.get("liq", 0) < IN.MIN_LIQ)
+    return {"asof": one["asof"], "wins": wins, "criteria": one["criteria"], "meta": meta, "passed": sorted(passed), "thin": thin}
 
 
 def read(m):
@@ -94,7 +95,8 @@ def view(m, href=lambda i: f"/{i}"):
             "names": {s: x["name"] for s, x in m["meta"].items()}, "addr": {s: x["address"] for s, x in m["meta"].items()},
             "gt": "https://www.geckoterminal.com/robinhood/tokens/", "links": {"flows": href("flows"), "holders": href("holders")}}
     c = m["criteria"]
-    left = f" Left out with {IN.PASS_NOTE}: {', '.join(m['passed'])}." if m.get("passed") else ""
+    left = f" Left out for thin liquidity: {', '.join(m['thin'])}." if m.get("thin") else ""     # as the Flows page says it
+    left += f" Left out with {IN.PASS_NOTE}: {', '.join(m['passed'])}." if m.get("passed") else ""
     body = f"""
 <section class="pg-head">
 <p class="eyebrow">Smart money · <span id="s-when"></span> <span class="nb">· updated daily</span></p>

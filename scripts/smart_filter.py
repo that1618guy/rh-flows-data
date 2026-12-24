@@ -7,7 +7,7 @@ to something.
 The four groups (all already tracked; no new chain reads):
   large wallets   wallets holding $5K+ of the token: their net buying in the token's main pools (the Flows page)
   smart money     the wallets with the best trading results before that day (the Smart money page)
-  top holders     the 50 largest holders of a week earlier: how their combined balance changed (the Holders page)
+  top holders     the 50 largest holders of a week earlier: how their combined balance changed
   new wallets     wallets that held none, bought, and kept it (the Flows page)
 
 A token that passes one of the filters below is flagged. Each token gets one line a day at most, the same story
@@ -98,10 +98,10 @@ def flow_facts(t, size):
 
 
 def top_changes(st):
-    """{day: % change in the combined balance of the 50 largest holders of 7 days earlier}, the Holders page's
-    "top holders" figure, for every day the state can rebuild."""
-    kinds, pools = st["kinds"], set(st["pools"])
-    holder = lambda a: a not in HM.BURN and a != st["token"] and a not in pools and kinds.get(a, "eoa") in HM.WALLET_KINDS
+    """{day: % change in the combined balance of the 50 largest holders of 7 days earlier}, for every day the state
+    can rebuild. (The Holders page's top-holders part asks a different question: what the 50 largest hold now
+    against what the 50 largest held then. Here it is the same 50 wallets followed through the week.)"""
+    holder = HM.holder_test(st)                       # the Holders page's test, its not_holders list included
     bal, by_day = {}, {}
     for a, (b, _fi, _li, _lo, daily) in st["addrs"].items():
         if not holder(a):

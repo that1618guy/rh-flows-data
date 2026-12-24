@@ -1,7 +1,8 @@
 {
  "add": ["0x0ddcab9ae04bda0c87ecc1640636fa11e8e613e8"],
  "keep": [],
- "block": ["NOVAAI", "0x51250b135174ca09450ec01c4aff73cf69dbb590"],
+ "block": ["NOVAAI", "0x51250b135174ca09450ec01c4aff73cf69dbb590", "OPENAIx1L"],
  "category": {},
- "name": {}
+ "name": {},
+ "not_holders": ["0xde8128796b5dc27c8c87f5d79e071e2aa3c9f7f1", "0x1ebe4c2a7fe5edbd12783304fe267e50ca499136", "0xe63ff88539f790e15f99ca33450066a84307ee59"]
 }

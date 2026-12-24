@@ -6,8 +6,9 @@
           OUT_WALLETS wallets trading it, or with its volume only passing through (the test that already hides a
           token from every page: inflow.PASS_MAX)
   full    at CAP, a newcomer takes the quietest token's place when it is clearly busier (BUSIER times the wallets)
-  never   stock tokens (Robinhood's own factory), ETH and dollar tokens, a symbol another listed token or a stock
-          already uses, and symbols that aren't plain letters and digits
+  never   stock tokens (Robinhood's own factory), long and short products on a stock or a company (by name:
+          "NVDA 3x Long", "gHOOD Short"; or by symbol: OPENAIx1L), ETH and dollar tokens, a symbol another listed
+          token or a stock already uses, and symbols that aren't plain letters and digits
 
 Everything slow runs at the end of the nightly job, after the pages and the Discord post, so the list never holds
 them up: the night is counted there, and a change made there (a token in, a token out) shows on the pages from the
@@ -24,7 +25,9 @@ Three files:
   data/universe_rules.json   the hand overrides: "add" (addresses: skip the wait; acted on once, so a token added
                              by hand can still be dropped by the rule later unless it is also under "keep"),
                              "keep" (never dropped), "block" (never listed; an address or a symbol),
-                             "category" and "name" by symbol.
+                             "category" and "name" by symbol. One more key is read elsewhere, not here:
+                             "not_holders" (addresses holders_model.py never counts as holders: a treasury,
+                             launchpad or locker that looks like a wallet).
 
 Usage:
   universe.py rules --universe U --state S --rules R --cache C [--docs docs] [--asof D]
@@ -70,6 +73,10 @@ NOT_TOKENS = {rh.ZERO, "0x0bd7d308f8e1639fab988df18a8011f41eacad73", "0x5fc5360d
               "0xcec185eb182c47d1ba1efc84e6959e18cd620be4"}
 NOT_SYMBOLS = {"ETH", "WETH", "MMETH", "CBBTC", "WBTC", "BTC", "DAI"}
 SYMBOL = re.compile(r"^[A-Za-z][A-Za-z0-9]{1,9}$")       # it becomes a folder and a file name
+# Long and short products on a stock or a company ("NVDA 3x Long", "OPENAI 1x Long", "gHOOD Short", OPENAIx1L). They
+# come from other issuers than Robinhood's stock factory, so the factory list never names them.
+GEARED_NAME = re.compile(r"(?i)(\b\d+(\.\d+)?\s*x\s+(long|short)\b|\b(long|short)\s*$|\b(leveraged|inverse)\b)")
+GEARED_SYMBOL = re.compile(r"^[A-Za-z0-9]+x\d+[LS]$")
 RESERVED = {"holders", "logos", "capital", "warming", "scan", "codes", "edges"}
 CATEGORIES = {"memes", "agents", "ecosystem"}
 POOL_SORTS = ("h24_tx_count_desc", "h24_volume_usd_desc")
@@ -129,6 +136,11 @@ def clean_name(name, symbol):
 def symbol_ok(sym):
     s = sym or ""
     return bool(SYMBOL.match(s)) and s.lower() not in RESERVED and s.upper() not in NOT_SYMBOLS and "USD" not in s.upper()
+
+
+def geared(sym, name):
+    """True for a long or short product on a stock or a company, going by its name or its symbol."""
+    return bool(GEARED_NAME.search(name or "") or GEARED_SYMBOL.match(sym or ""))
 
 
 def sane(addr):
@@ -434,7 +446,7 @@ def apply_add(B, facts, stocks):
         f = facts.get(addr)
         if not re.match(r"^0x[0-9a-f]{40}$", addr) or not f:
             log(f"add: {addr} isn't a token GeckoTerminal knows on this chain, skipped"); continue
-        why = barred(B, addr, f["symbol"], stocks)
+        why = barred(B, addr, f["symbol"], stocks)      # by hand the name isn't judged: "The Big Short" may be a meme
         if not why and not sane(addr):
             why = "its contract gives decimals no token has"
         if why:
@@ -446,12 +458,14 @@ def apply_add(B, facts, stocks):
         done.append(addr)
 
 
-def barred(B, addr, sym, stocks):
+def barred(B, addr, sym, stocks, name=""):
     """Why this token can never be listed as it stands, or '' if it can."""
     if addr in NOT_TOKENS:
         return "ETH or a dollar token"
     if addr in stocks:
         return "a stock token"
+    if geared(sym, name):
+        return "a long or short product, not a crypto token"
     if not symbol_ok(sym):
         return "its symbol isn't plain letters and digits"
     if named(B.rules["block"], addr, sym):
@@ -510,7 +524,7 @@ def count_night(B, pools, facts, stocks, counted_pools):
         r = tok.get(addr)
         if (r and r["status"] != "watch") or not f:
             continue
-        good = f["liq"] >= IN_LIQ and p["traders"] >= IN_TRADERS and not barred(B, addr, f["symbol"], stocks)
+        good = f["liq"] >= IN_LIQ and p["traders"] >= IN_TRADERS and not barred(B, addr, f["symbol"], stocks, f["name"])
         if not good:
             tok.pop(addr, None)
             continue
@@ -537,7 +551,7 @@ def admit_some(B, stocks):
             continue
         if started >= MAX_NEW or len(B.of("warming")) >= MAX_WARMING:
             log(f"{r['symbol']} has passed the rule and waits its turn"); continue
-        if barred(B, addr, r["symbol"], stocks):
+        if barred(B, addr, r["symbol"], stocks, r.get("name", "")):
             del B.tok()[addr]; continue
         if not sane(addr):
             r.update(status="out", why="odd contract", until=FOREVER)
