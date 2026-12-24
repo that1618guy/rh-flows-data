@@ -23,13 +23,38 @@ permissions:
   contents: read              # the set goes to the store, not here
 
 jobs:
+  # From Flows finishing: a Flows backup that found the night already done skipped its work but still ends as a
+  # success. Its job "flows" is then skipped, and so is this run. If the check itself fails, the run goes ahead.
+  check:
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      skip: ${{ steps.flows.outputs.skip }}
+    steps:
+      - id: flows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          c=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}/jobs" \
+                -q '[.jobs[] | select(.name == "flows") | .conclusion] | first // ""' 2>/dev/null || echo "")
+          if [ "$c" = skipped ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"; echo "::notice title=Skipped::the Flows run that started this was a backup that skipped"
+          else
+            echo "the Flows run's job: ${c:-unknown}: going ahead"
+          fi
+
   fetch:
+    needs: check
     # From Flows finishing: skip a cancelled Flows run, and a catch-up one (the retry below starts this directly). A
     # failed Flows run still starts it: the site data doesn't depend on the chain read. Schedules and manual runs always run.
     if: >-
+      !cancelled() && needs.check.outputs.skip != 'true' && (
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion != 'cancelled' &&
-       github.event.workflow_run.display_title != 'Flows data, catch-up')
+       github.event.workflow_run.display_title != 'Flows data, catch-up'))
     runs-on: ubuntu-latest
     timeout-minutes: 75
     concurrency:
