@@ -41,7 +41,7 @@ def model(cache_dir):
         if m:
             wins[wid] = m
     one = wins["1d"]
-    thin = sorted(s for s, x in meta.items() if x.get("liq", 0) < IN.MIN_LIQ)
+    thin = sorted(s for s, x in meta.items() if x.get("liq", 0) < IN.MIN_LIQ and s not in passed)   # one reason each, as Flows
     return {"asof": one["asof"], "wins": wins, "criteria": one["criteria"], "meta": meta, "passed": sorted(passed), "thin": thin}
 
 
