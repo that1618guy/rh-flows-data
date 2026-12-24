@@ -60,7 +60,7 @@ jobs:
     needs: check
     if: ${{ !cancelled() && needs.check.outputs.skip != 'true' }}   # runs even if the check job itself failed
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240        # sized for 40 tokens: read 90 + count 30 + read-in 90 + the rest, each at its limit
     env:
       STORE_KEY: ${{ secrets.STORE_WRITE_KEY }}
       RUN_TAG: ${{ github.run_id }}-${{ github.run_attempt }}-flows
@@ -123,7 +123,7 @@ jobs:
         if: ${{ !inputs.catchup }}
         id: read
         continue-on-error: true
-        timeout-minutes: 60
+        timeout-minutes: 90         # ~1 min a token a night (28-31 min at 28 tokens), so 40 tokens fit on a slow night
         run: >-
           scripts/quiet.sh read python scripts/flows_engine.py --universe data/flows_universe.json --cache data/flows_cache
           --days 30 --max-new 3 --budget-min 20 --workers 3
